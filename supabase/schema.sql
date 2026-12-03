@@ -243,6 +243,11 @@ create policy "voti tuoi" on voti for all
     and not exists (select 1 from eventi e where e.id = evento_id and e.autore = mio_id())
   );
 
+-- accesso alle tabelle per chi ha fatto login (le policy sopra decidono cosa vede e cosa cambia)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on lega, giocatori, prof, regole, orario, formazioni, eventi, voti to authenticated;
+revoke all on accessi from anon, authenticated;
+
 -- ───────────────────────── Aggiornamenti in diretta ─────────────────────────
 
 do $$

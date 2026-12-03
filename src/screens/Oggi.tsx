@@ -14,8 +14,13 @@ export default function Oggi() {
   const idContati = useMemo(() => new Set(contati.map((c) => c.evento.id)), [contati])
   const sett = useMemo(() => classificaSettimana(d, settimanaCorrente(), contati), [d, contati])
   const gen = useMemo(() => classificaGenerale(d, contati), [d, contati])
-  const pos = sett.findIndex((p) => p.id === d.me.id)
-  const posGen = gen.findIndex((p) => p.id === d.me.id)
+  // a pari punti, stessa posizione: tutti a 0 = tutti primi
+  const posto = (l: { id: string; punti: number }[]) => {
+    const mio = l.find((p) => p.id === d.me.id)?.punti ?? 0
+    return l.filter((p) => p.punti > mio).length
+  }
+  const pos = posto(sett)
+  const posGen = posto(gen)
   const adesso = inClasse(d)
   const oggiProf = r.wd <= 6 ? [...profDelGiorno(d, r.wd)].map((id) => d.prof.find((p) => p.id === id)).filter(Boolean) : []
 
@@ -29,7 +34,7 @@ export default function Oggi() {
       <section className="vetro scheda eroe">
         <div>
           <p className="sopratitolo">Questa settimana</p>
-          <div className="eroe-numero">{sett[pos]?.punti ?? 0}<small> pt</small></div>
+          <div className="eroe-numero">{sett.find((p) => p.id === d.me.id)?.punti ?? 0}<small> pt</small></div>
         </div>
         <div className="eroe-lato">
           <div>
@@ -38,7 +43,7 @@ export default function Oggi() {
           </div>
           <div>
             <strong>{posGen + 1}°</strong>
-            <small>generale · {gen[posGen]?.punti ?? 0} pt</small>
+            <small>generale · {gen.find((p) => p.id === d.me.id)?.punti ?? 0} pt</small>
           </div>
         </div>
       </section>
