@@ -5,3 +5,4 @@ dist
 # dati reali della classe: restano solo su questo Mac e in Supabase
 supabase/*.private.sql
 *.tsbuildinfo
+supabase/.temp/
