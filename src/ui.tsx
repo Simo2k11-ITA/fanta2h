@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Api, Dati, Prof } from './types'
 import { iniziali } from './logic'
+import { vibra } from './feel'
 
 // ───────── Contesto dell'app ─────────
 
@@ -85,11 +86,40 @@ export function Icona({ n, size = 22, fill = false, className = '' }: { n: keyof
 
 export function Sheet({ titolo, onClose, children, azione }: { titolo: string; onClose: () => void; children: ReactNode; azione?: ReactNode }) {
   const [esce, setEsce] = useState(false)
+  const foglio = useRef<HTMLDivElement>(null)
+  const trascina = useRef<{ y0: number; dy: number; t0: number } | null>(null)
   const chiudi = () => {
     setEsce(true)
     setTimeout(onClose, 220)
   }
+  // trascina giù dalla maniglia o dal titolo per chiudere, come su iOS
+  const giu = (e: PE) => {
+    if ((e.target as HTMLElement).closest('button')) return
+    trascina.current = { y0: e.clientY, dy: 0, t0: performance.now() }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if (foglio.current) foglio.current.style.transition = 'none'
+  }
+  const muovi = (e: PE) => {
+    const t = trascina.current
+    if (!t || !foglio.current) return
+    t.dy = Math.max(0, e.clientY - t.y0)
+    foglio.current.style.transform = `translateY(${t.dy}px)`
+  }
+  const su = () => {
+    const t = trascina.current
+    trascina.current = null
+    if (!t || !foglio.current) return
+    const veloce = t.dy / Math.max(1, performance.now() - t.t0) > 0.6
+    if (t.dy > 110 || (veloce && t.dy > 30)) {
+      vibra.tocco()
+      chiudi()
+    } else {
+      foglio.current.style.transition = 'transform .35s cubic-bezier(.2,1.3,.4,1)'
+      foglio.current.style.transform = ''
+    }
+  }
   useEffect(() => {
+    vibra.tocco()
     const h = (e: KeyboardEvent) => e.key === 'Escape' && chiudi()
     window.addEventListener('keydown', h)
     aperti++
@@ -101,7 +131,8 @@ export function Sheet({ titolo, onClose, children, azione }: { titolo: string; o
   }, [])
   return createPortal(
     <div className={'sheet-fondo' + (esce ? ' esce' : '')} onClick={chiudi}>
-      <div className="sheet vetro" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={titolo}>
+      <div ref={foglio} className="sheet vetro" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={titolo}>
+        <div className="sheet-presa" onPointerDown={giu} onPointerMove={muovi} onPointerUp={su} onPointerCancel={su}>
         <div className="maniglia" />
         <header className="sheet-testa">
           <button className="tondo" onClick={chiudi} aria-label="Chiudi">
@@ -110,6 +141,7 @@ export function Sheet({ titolo, onClose, children, azione }: { titolo: string; o
           <h2>{titolo}</h2>
           <div className="sheet-azione">{azione}</div>
         </header>
+        </div>
         <div className="sheet-corpo">{children}</div>
       </div>
     </div>,
@@ -140,7 +172,14 @@ export function Segmented<T extends string>({ value, onChange, opzioni }: { valu
     <div className="segmented" style={{ ['--n' as string]: opzioni.length, ['--i' as string]: i }}>
       <span className="segmented-pillola" />
       {opzioni.map((o) => (
-        <button key={o.v} className={o.v === value ? 'attivo' : ''} onClick={() => onChange(o.v)}>
+        <button
+          key={o.v}
+          className={o.v === value ? 'attivo' : ''}
+          onClick={() => {
+            if (o.v !== value) vibra.tocco()
+            onChange(o.v)
+          }}
+        >
           {o.label}
         </button>
       ))}
@@ -149,7 +188,10 @@ export function Segmented<T extends string>({ value, onChange, opzioni }: { valu
 }
 
 export function Stepper({ value, onChange, min = -999, max = 999, passo = 1, formato }: { value: number; onChange: (n: number) => void; min?: number; max?: number; passo?: number; formato?: (n: number) => string }) {
-  const set = (n: number) => onChange(Math.min(max, Math.max(min, n)))
+  const set = (n: number) => {
+    vibra.tocco()
+    onChange(Math.min(max, Math.max(min, n)))
+  }
   return (
     <div className="stepper">
       <button onClick={() => set(value - passo)} disabled={value - passo < min} aria-label="Meno">
@@ -165,9 +207,14 @@ export function Stepper({ value, onChange, min = -999, max = 999, passo = 1, for
 
 export function Interruttore({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button className={'interruttore' + (on ? ' on' : '')} onClick={() => onChange(!on)} role="switch" aria-checked={on}>
-      <span />
-    </button>
+    // interruttore nativo di iOS: ha già la sua vibrazione
+    <input
+      type="checkbox"
+      className="interruttore"
+      checked={on}
+      onChange={(e) => onChange(e.target.checked)}
+      {...({ switch: '' } as Record<string, string>)}
+    />
   )
 }
 

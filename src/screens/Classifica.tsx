@@ -4,6 +4,7 @@ import {
   primaSettimana, punteggio, rendimenti, settimanaCorrente, type Posto,
 } from '../logic'
 import { Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
+import { vibra } from '../feel'
 
 const MEDAGLIE = ['🥇', '🥈', '🥉']
 
@@ -38,11 +39,17 @@ export default function Classifica() {
 
       {vista === 'settimana' && (
         <div className="naviga-sett">
-          <button className="tondo" disabled={sett <= inizio} onClick={() => setSett(addGiorni(sett, -7))} aria-label="Settimana prima">
+          <button className="tondo" disabled={sett <= inizio} onClick={() => {
+            vibra.tocco()
+            setSett(addGiorni(sett, -7))
+          }} aria-label="Settimana prima">
             <Icona n="indietro" size={18} />
           </button>
           <span>{sett === corrente ? 'Questa settimana' : etichettaSettimana(sett)}</span>
-          <button className="tondo" disabled={sett >= corrente} onClick={() => setSett(addGiorni(sett, 7))} aria-label="Settimana dopo">
+          <button className="tondo" disabled={sett >= corrente} onClick={() => {
+            vibra.tocco()
+            setSett(addGiorni(sett, 7))
+          }} aria-label="Settimana dopo">
             <Icona n="avanti" size={18} />
           </button>
         </div>
@@ -55,7 +62,10 @@ export default function Classifica() {
           const fSett = vista === 'settimana' ? sett : corrente
           return (
             <div key={r.id}>
-              <button className={'riga classifica-riga' + (io ? ' io' : '')} onClick={() => setAperto(aperto === r.id ? null : r.id)}>
+              <button className={'riga classifica-riga' + (io ? ' io' : '')} onClick={() => {
+                vibra.tocco()
+                setAperto(aperto === r.id ? null : r.id)
+              }}>
                 <span className={'posizione' + (i < 3 && r.punti > 0 ? ' medaglia' : '')}>{i < 3 && r.punti > 0 ? MEDAGLIE[i] : i + 1}</span>
                 <span className="avatar">{iniziali(r.nome)}</span>
                 <span className="riga-testo">

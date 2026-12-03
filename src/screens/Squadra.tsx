@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Tilt, vibra } from '../feel'
 import type { Formazione } from '../types'
 import { dataBreve, formazioneDi, settimanaProssima } from '../logic'
 import { Icona, Pallino, Testa, Titolo, useApp } from '../ui'
@@ -29,16 +31,48 @@ export default function Squadra() {
   const costo = (id: string | null) => (id ? d.prof.find((p) => p.id === id)?.costo ?? 0 : 0)
   const speso = b.titolari.reduce((s, id) => s + costo(id), 0) + costo(b.riserva)
 
+  const [timbro, setTimbro] = useState(0)
+  const [salvo, setSalvo] = useState(false)
+
+  function no(msg: string) {
+    vibra.errore()
+    toast(msg)
+  }
   function tocca(id: string) {
     if (b.titolari.includes(id)) {
+      vibra.tocco()
       const t = b.titolari.filter((x) => x !== id)
       return setB({ ...b, titolari: t, capitano: b.capitano === id ? t[0] ?? null : b.capitano })
     }
-    if (b.riserva === id) return setB({ ...b, riserva: null })
-    if (speso + costo(id) > d.lega.budget) return toast(`Non bastano i crediti (${d.lega.budget - speso} rimasti)`)
-    if (b.titolari.length < N) return setB({ ...b, titolari: [...b.titolari, id], capitano: b.capitano ?? id })
-    if (!b.riserva) return setB({ ...b, riserva: id })
-    toast('Squadra completa: togli prima qualcuno')
+    if (b.riserva === id) {
+      vibra.tocco()
+      return setB({ ...b, riserva: null })
+    }
+    if (speso + costo(id) > d.lega.budget) return no(`Non bastano i crediti (${d.lega.budget - speso} rimasti)`)
+    if (b.titolari.length < N) {
+      vibra.scelta()
+      return setB({ ...b, titolari: [...b.titolari, id], capitano: b.capitano ?? id })
+    }
+    if (!b.riserva) {
+      vibra.scelta()
+      return setB({ ...b, riserva: id })
+    }
+    no('Squadra completa: togli prima qualcuno')
+  }
+
+  async function salva() {
+    if (!b.capitano) return
+    setSalvo(true)
+    const ok = await esegui(() =>
+      api.salvaFormazione({ settimana: prossima, titolari: b.titolari, riserva: b.riserva, capitano: b.capitano! }),
+    )
+    setSalvo(false)
+    if (ok) {
+      // come la stampa del biglietto: un colpetto per ogni prof che si "timbra", poi quello finale
+      vibra.cricchetto(N + (b.riserva ? 1 : 0), 120)
+      setTimbro((x) => x + 1)
+      toast('Formazione salvata ✓')
+    }
   }
 
   const completa = b.titolari.length === N && !!b.capitano
@@ -59,21 +93,29 @@ export default function Squadra() {
           </small>
         </div>
 
-        <div className="slot-griglia" style={{ gridTemplateColumns: `repeat(${Math.min(N + 1, 4)}, 1fr)` }}>
+        <div
+          key={timbro}
+          className={'slot-griglia' + (timbro ? ' timbrata' : '')}
+          style={{ gridTemplateColumns: `repeat(${Math.min(N + 1, 4)}, 1fr)` }}
+        >
           {Array.from({ length: N }, (_, i) => b.titolari[i]).map((id, i) => {
             const p = d.prof.find((x) => x.id === id)
             return (
-              <div key={i} className={'slot' + (p ? ' pieno' : '')}>
+              <div key={i} className={'slot' + (p ? ' pieno' : '')} style={{ ['--i' as string]: i }}>
                 {p ? (
                   <>
-                    <button className="slot-tocca" onClick={() => tocca(p.id)} aria-label={`Togli ${p.alias}`}>
+                    <button key={p.id} className="slot-tocca entra" onClick={() => tocca(p.id)} aria-label={`Togli ${p.alias}`}>
                       <Pallino p={p} size={44} />
                       <strong>{p.alias}</strong>
                       <small>{p.costo} cr</small>
                     </button>
                     <button
+                      key={b.capitano === p.id ? 'on' : 'off'}
                       className={'stella' + (b.capitano === p.id ? ' on' : '')}
-                      onClick={() => setB({ ...b, capitano: p.id })}
+                      onClick={() => {
+                        if (b.capitano !== p.id) vibra.scelta()
+                        setB({ ...b, capitano: p.id })
+                      }}
                       aria-label="Capitano"
                     >
                       <Icona n="stella" size={16} fill={b.capitano === p.id} />
@@ -85,10 +127,10 @@ export default function Squadra() {
               </div>
             )
           })}
-          <div className={'slot riserva' + (b.riserva ? ' pieno' : '')}>
+          <div className={'slot riserva' + (b.riserva ? ' pieno' : '')} style={{ ['--i' as string]: N }}>
             {b.riserva ? (
               <>
-                <button className="slot-tocca" onClick={() => tocca(b.riserva!)}>
+                <button key={b.riserva} className="slot-tocca entra" onClick={() => tocca(b.riserva!)}>
                   <Pallino p={d.prof.find((x) => x.id === b.riserva)} size={44} />
                   <strong>{d.prof.find((x) => x.id === b.riserva)?.alias}</strong>
                   <small>riserva</small>
@@ -101,19 +143,33 @@ export default function Squadra() {
         </div>
         <p className="tenue piccolo">⭐ = capitano, punti doppi · la riserva entra se un titolare fa zero eventi</p>
 
-        <button
-          className="bottone pieno largo"
-          disabled={!completa || !cambiata}
-          onClick={() =>
-            esegui(
-              () => api.salvaFormazione({ settimana: prossima, titolari: b.titolari, riserva: b.riserva, capitano: b.capitano! }),
-              'Formazione salvata ✓',
-            )
-          }
-        >
-          {!completa ? `Scegli ${N - b.titolari.length} titolar${N - b.titolari.length === 1 ? 'e' : 'i'}` : cambiata ? 'Salva formazione' : 'Salvata ✓'}
-        </button>
       </section>
+
+      {/* barra che sale dal basso quando c'è qualcosa da salvare, come in posto-bus */}
+      {createPortal(
+        <div className={'dock vetro' + (cambiata ? ' on' : '')} aria-hidden={!cambiata}>
+          <div className="dock-info">
+            <small>{completa ? 'PRONTA' : 'MANCANO'}</small>
+            <b>
+              {completa ? (
+                <>
+                  {speso}
+                  <em>/{d.lega.budget} crediti</em>
+                </>
+              ) : (
+                <>
+                  {N - b.titolari.length}
+                  <em>titolar{N - b.titolari.length === 1 ? 'e' : 'i'}</em>
+                </>
+              )}
+            </b>
+          </div>
+          <button className="dock-bottone" disabled={!completa || salvo} onClick={salva}>
+            <Icona n="check" size={19} /> {salvo ? 'Salvo…' : 'Salva'}
+          </button>
+        </div>,
+        document.body,
+      )}
 
       <Titolo>I prof</Titolo>
       <div className="prof-griglia">
@@ -122,7 +178,8 @@ export default function Squadra() {
           const ris = b.riserva === p.id
           const troppo = !tit && !ris && speso + p.costo > d.lega.budget
           return (
-            <button key={p.id} className={'figurina vetro' + (tit ? ' tit' : ris ? ' ris' : '') + (troppo ? ' caro' : '')} onClick={() => tocca(p.id)}>
+            <Tilt key={p.id} className="figurina-tilt" forza={0.9}>
+            <button className={'figurina vetro' + (tit ? ' tit' : ris ? ' ris' : '') + (troppo ? ' caro' : '')} onClick={() => tocca(p.id)}>
               {(tit || ris) && <span className="figurina-badge">{tit ? (b.capitano === p.id ? '★' : 'T') : 'R'}</span>}
               <Pallino p={p} size={46} />
               <strong>{p.alias}</strong>
@@ -131,9 +188,11 @@ export default function Squadra() {
                 <b>{p.costo} crediti</b>
               </span>
             </button>
+            </Tilt>
           )
         })}
       </div>
+      <div style={{ height: cambiata ? 84 : 0, transition: 'height .3s' }} />
     </>
   )
 }

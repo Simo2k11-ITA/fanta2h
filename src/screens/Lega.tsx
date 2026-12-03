@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
 import { FREQUENZE, iniziali, segno, sonoAdmin } from '../logic'
 import { Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
+import { chiediGiro, fermaGiro, tre } from '../feel'
 
 const COLORI = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff6482', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#ac8e68']
 const RUOLI = { presidente: 'Presidente', admin: 'Admin', giocatore: 'Giocatore' }
@@ -33,6 +34,8 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
           Esci
         </button>
       </section>
+
+      <Effetto3D />
 
       {admin && <Invito />}
 
@@ -118,6 +121,35 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
       {modGioc && <EditGiocatore g={modGioc} onClose={() => setModGioc(null)} />}
       {impostazioni && <EditLega onClose={() => setImpostazioni(false)} />}
     </>
+  )
+}
+
+function Effetto3D() {
+  const { toast } = useApp()
+  const [on, setOn] = useState(tre.attivo())
+  return (
+    <div className="vetro lista">
+      <div className="riga">
+        <span className="riga-testo">
+          <strong>Effetto 3D</strong>
+          <small>Le schede si inclinano col telefono e col dito</small>
+        </span>
+        <Interruttore
+          on={on}
+          onChange={async (v) => {
+            setOn(v)
+            tre.set(v)
+            if (v) {
+              const ok = await chiediGiro()
+              toast(ok ? 'Effetto 3D attivo' : 'Senza il permesso movimento funziona solo col dito')
+            } else {
+              fermaGiro()
+              toast('Effetto 3D spento')
+            }
+          }}
+        />
+      </div>
+    </div>
   )
 }
 

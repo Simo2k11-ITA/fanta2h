@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FREQUENZE, giaSegnalato, inClasse } from '../logic'
 import { Icona, Pallino, Punti, Segmented, Sheet, useApp } from '../ui'
+import { vibra } from '../feel'
 
 export default function Segnala({ profIniziale, onClose }: { profIniziale?: string; onClose: () => void }) {
   const { d, api, esegui, toast } = useApp()
@@ -36,15 +37,20 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
       if (ok) onClose()
       return
     }
+    vibra.scelta()
     setRegolaId(id)
   }
 
   async function invia() {
     if (!profId || !regolaId) return
     setInvio(true)
+    const da = document.querySelector('.riepilogo')?.getBoundingClientRect()
     const ok = await esegui(() => api.segnala(profId, regolaId, nota.trim()), 'Segnalato! Ora servono le conferme')
     setInvio(false)
-    if (ok) onClose()
+    if (ok) {
+      if (da && regola && p) vola(da, p.colore, regola.punti)
+      onClose()
+    }
   }
 
   return (
@@ -60,7 +66,14 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
       <p className="sopratitolo">Chi?</p>
       <div className="prof-scelta">
         {ordinati.map((x) => (
-          <button key={x.id} className={'prof-chip' + (x.id === profId ? ' scelto' : '')} onClick={() => setProfId(x.id)}>
+          <button
+            key={x.id}
+            className={'prof-chip' + (x.id === profId ? ' scelto' : '')}
+            onClick={() => {
+              if (x.id !== profId) vibra.tocco()
+              setProfId(x.id)
+            }}
+          >
             <Pallino p={x} size={40} />
             <span>{x.alias}</span>
             {inClasseIds.has(x.id) && <small className="live">in classe</small>}
@@ -80,7 +93,13 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
           </div>
           <input className="campo" placeholder="Nota (facoltativa)" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={140} />
           <div className="riepilogo-bottoni">
-            <button className="bottone" onClick={() => setRegolaId(null)}>
+            <button
+              className="bottone"
+              onClick={() => {
+                vibra.tocco()
+                setRegolaId(null)
+              }}
+            >
               Cambia
             </button>
             <button className="bottone pieno" disabled={invio} onClick={invia}>
@@ -126,4 +145,25 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
       )}
     </Sheet>
   )
+}
+
+/** La segnalazione "vola" verso l'alto, dove compare tra gli eventi (come il biglietto in posto-bus). */
+function vola(da: DOMRect, colore: string, punti: number) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const f = document.createElement('div')
+  f.className = 'volo'
+  f.textContent = punti > 0 ? `+${punti}` : String(punti)
+  f.style.background = colore
+  const w = 64
+  Object.assign(f.style, { left: `${da.left + da.width / 2 - w / 2}px`, top: `${da.top + 20}px`, width: `${w}px`, height: `${w}px` })
+  document.body.append(f)
+  const dy = 90 - (da.top + 20)
+  f.animate(
+    [
+      { transform: 'translate(0,0) scale(.6) rotate(0)', opacity: 0 },
+      { transform: 'translate(0,-14px) scale(1.15) rotate(-6deg)', opacity: 1, offset: 0.2 },
+      { transform: `translate(0,${dy}px) scale(.35) rotate(-20deg)`, opacity: 0 },
+    ],
+    { duration: 800, easing: 'cubic-bezier(.5,0,.3,1)' },
+  ).onfinish = () => f.remove()
 }

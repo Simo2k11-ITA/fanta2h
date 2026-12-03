@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Api, NomeLega } from '../types'
 import { Icona } from '../ui'
+import { Tilt, vibra } from '../feel'
 import { CODICE_DEMO } from '../demo'
 
 const CHIAVE_CODICE = 'fanta2h-codice'
@@ -71,11 +72,12 @@ export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => v
     setErrore(m)
     setScuoti((x) => x + 1)
     setPin('')
-    if ('vibrate' in navigator) navigator.vibrate?.(80)
+    vibra.errore()
   }
 
   async function tasto(t: string) {
     if (attesa) return
+    vibra.tocco()
     setErrore('')
     if (t === '⌫') return setPin((p) => p.slice(0, -1))
     const nuovo = (pin + t).slice(0, 4)
@@ -99,6 +101,7 @@ export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => v
     setAttesa(true)
     try {
       await api.entra(codice, scelto.id, nuovo, !scelto.registrato)
+      vibra.successo()
       onEntrato()
     } catch (e) {
       sbaglio((e as Error).message)
@@ -113,7 +116,9 @@ export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => v
   return (
     <div className="login">
       <div className="login-marchio">
-        <img src={`${import.meta.env.BASE_URL}icons/icon-180.png`} alt="" width={84} height={84} />
+        <Tilt className="login-icona" forza={1.4}>
+          <img src={`${import.meta.env.BASE_URL}icons/icon-180.png`} alt="" width={84} height={84} />
+        </Tilt>
         <h1>Fanta2H</h1>
       </div>
 
@@ -167,6 +172,7 @@ export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => v
                     key={n.id}
                     className="riga"
                     onClick={() => {
+                      vibra.scelta()
                       setScelto(n)
                       setPin('')
                       setErrore('')

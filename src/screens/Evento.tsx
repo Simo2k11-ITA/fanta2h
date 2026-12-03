@@ -1,6 +1,7 @@
 import type { Evento } from '../types'
 import { eValido, quandoFa, sonoAdmin, voti, primoNome } from '../logic'
 import { Icona, Pallino, Punti, useApp } from '../ui'
+import { vibra } from '../feel'
 
 export default function EventoCard({ e, contato }: { e: Evento; contato: boolean }) {
   const { d, api, esegui, chiedi } = useApp()
@@ -37,22 +38,30 @@ export default function EventoCard({ e, contato }: { e: Evento; contato: boolean
             <button
               className={'voto' + (mio === 1 ? ' scelto su' : '')}
               disabled={sonoAutore}
-              onClick={() => esegui(() => api.vota(e.id, mio === 1 ? 0 : 1))}
+              onClick={() => {
+                if (mio === 1) vibra.tocco()
+                else if (up + 1 >= d.lega.voti_necessari) vibra.successo() // con questo voto l'evento vale
+                else vibra.scelta()
+                esegui(() => api.vota(e.id, mio === 1 ? 0 : 1))
+              }}
               aria-label="Confermo"
             >
-              <Icona n="pollice" size={17} fill={mio === 1} /> {up}/{d.lega.voti_necessari}
+              <Icona n="pollice" size={17} fill={mio === 1} /> <span key={up} className="salta">{up}</span>/{d.lega.voti_necessari}
             </button>
             <button
               className={'voto giu' + (mio === -1 ? ' scelto' : '')}
               disabled={sonoAutore}
-              onClick={() => esegui(() => api.vota(e.id, mio === -1 ? 0 : -1))}
+              onClick={() => {
+                vibra.scelta()
+                esegui(() => api.vota(e.id, mio === -1 ? 0 : -1))
+              }}
               aria-label="Non è vero"
             >
-              <Icona n="pollice" size={17} fill={mio === -1} /> {down}
+              <Icona n="pollice" size={17} fill={mio === -1} /> <span key={down} className="salta">{down}</span>
             </button>
           </>
         )}
-        {stato === 'valido' && <span className="etichetta verde">✓ Vale</span>}
+        {stato === 'valido' && <span className="etichetta verde timbro">✓ Vale</span>}
         {stato === 'doppione' && <span className="etichetta">Già contato in questo periodo</span>}
         {stato === 'rifiutato' && <span className="etichetta rossa">Rifiutato</span>}
 

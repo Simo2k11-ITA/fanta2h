@@ -5,10 +5,12 @@ import {
 } from '../logic'
 import { Icona, Pallino, Testa, Titolo, Vuoto, useApp } from '../ui'
 import EventoCard from './Evento'
+import { Conta, Tilt, chiediGiro, giroPronto, serveConsenso, tre, vibra } from '../feel'
 
 export default function Oggi() {
   const { d, segnala } = useApp()
   const [quanti, setQuanti] = useState(15)
+  const [chiedi3d, setChiedi3d] = useState(() => tre.attivo() && serveConsenso() && !giroPronto())
   const r = roma()
   const contati = useMemo(() => eventiContati(d), [d])
   const idContati = useMemo(() => new Set(contati.map((c) => c.evento.id)), [contati])
@@ -31,10 +33,27 @@ export default function Oggi() {
     <>
       <Testa sopra={`${GIORNI[r.wd]} ${dataBreve(r.data)}`} titolo={`Ciao, ${primoNome(d.me.nome)}`} />
 
-      <section className="vetro scheda eroe">
+      <Tilt className="vetro scheda eroe" giroscopio>
         <div>
-          <p className="sopratitolo">Questa settimana</p>
-          <div className="eroe-numero">{sett.find((p) => p.id === d.me.id)?.punti ?? 0}<small> pt</small></div>
+          <p className="sopratitolo">
+            Questa settimana
+            {chiedi3d && (
+              <button
+                className="chip-3d"
+                onClick={async () => {
+                  vibra.scelta()
+                  await chiediGiro()
+                  setChiedi3d(false)
+                }}
+              >
+                3D
+              </button>
+            )}
+          </p>
+          <div className="eroe-numero">
+            <Conta n={sett.find((p) => p.id === d.me.id)?.punti ?? 0} />
+            <small> pt</small>
+          </div>
         </div>
         <div className="eroe-lato">
           <div>
@@ -46,7 +65,7 @@ export default function Oggi() {
             <small>generale · {gen.find((p) => p.id === d.me.id)?.punti ?? 0} pt</small>
           </div>
         </div>
-      </section>
+      </Tilt>
 
       {adesso ? (
         <section className="vetro scheda adesso">
@@ -60,7 +79,13 @@ export default function Oggi() {
                 <strong>{p.alias}</strong>
                 <small>{p.soprannome || p.materia}</small>
               </div>
-              <button className="bottone piccolo pieno" onClick={() => segnala(p.id)}>
+              <button
+                className="bottone piccolo pieno"
+                onClick={() => {
+                  vibra.scelta()
+                  segnala(p.id)
+                }}
+              >
                 Segnala
               </button>
             </div>

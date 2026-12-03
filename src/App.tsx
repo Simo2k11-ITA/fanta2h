@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Api, Dati } from './types'
 import { creaApi } from './api'
+import { vibra } from './feel'
 import { AppCtx, Icona, Sheet, type Ctx, type Tab } from './ui'
 import Login from './screens/Login'
 import Oggi from './screens/Oggi'
@@ -112,10 +113,14 @@ function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
     async (fn: () => Promise<unknown>, ok?: string) => {
       try {
         await fn()
-        if (ok) toast(ok)
+        if (ok) {
+          vibra.successo()
+          toast(ok)
+        }
         await ricarica()
         return true
       } catch (e) {
+        vibra.errore()
         toast((e as Error).message || 'Qualcosa è andato storto')
         return false
       }
@@ -170,10 +175,25 @@ function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
       <nav className="tabbar">
         <div className="tabbar-vetro vetro">
           {TABS.map((t) => (
-            <TabBtn key={t.id} t={t} attivo={tab === t.id} onClick={() => setTab(t.id)} />
+            <TabBtn
+              key={t.id}
+              t={t}
+              attivo={tab === t.id}
+              onClick={() => {
+                if (tab !== t.id) vibra.tocco()
+                setTab(t.id)
+              }}
+            />
           ))}
         </div>
-        <button className="fab" onClick={() => setSegnala({})} aria-label="Segnala un evento">
+        <button
+          className="fab"
+          onClick={() => {
+            vibra.scelta()
+            setSegnala({})
+          }}
+          aria-label="Segnala un evento"
+        >
           <Icona n="piu" size={30} />
         </button>
       </nav>
@@ -214,6 +234,7 @@ function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
               <button
                 className={domanda.distruttivo ? 'rosso' : 'forte'}
                 onClick={() => {
+                  vibra.scelta()
                   domanda.risolvi(true)
                   setDomanda(null)
                 }}
