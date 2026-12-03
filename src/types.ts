@@ -1,0 +1,113 @@
+export type Ruolo = 'presidente' | 'admin' | 'giocatore'
+export type Frequenza = 'lezione' | 'giorno' | 'settimana' | 'illimitato'
+export type StatoEvento = 'proposto' | 'valido' | 'rifiutato'
+
+export interface Lega {
+  nome: string
+  codice: string
+  budget: number
+  titolari: number
+  voti_necessari: number
+}
+
+export interface Giocatore {
+  id: string
+  nome: string
+  ruolo: Ruolo
+  user_id: string | null
+}
+
+export interface Prof {
+  id: string
+  alias: string
+  soprannome: string
+  materia: string
+  costo: number
+  colore: string
+  attivo: boolean
+  ordine: number
+}
+
+export interface Regola {
+  id: string
+  nome: string
+  descrizione: string
+  punti: number
+  frequenza: Frequenza
+  attiva: boolean
+}
+
+export interface Slot {
+  giorno: number
+  ora: number
+  prof_ids: string[]
+}
+
+export interface Formazione {
+  giocatore_id: string
+  settimana: string // lunedì, 'YYYY-MM-DD'
+  titolari: string[]
+  riserva: string | null
+  capitano: string
+}
+
+export interface Evento {
+  id: string
+  prof_id: string
+  regola_id: string
+  quando: string // ISO
+  autore: string | null
+  nota: string
+  stato: StatoEvento
+}
+
+export interface Voto {
+  evento_id: string
+  giocatore_id: string
+  valore: 1 | -1
+}
+
+export interface Dati {
+  lega: Lega
+  giocatori: Giocatore[]
+  prof: Prof[]
+  regole: Regola[]
+  orario: Slot[]
+  formazioni: Formazione[]
+  eventi: Evento[]
+  voti: Voto[]
+  me: Giocatore
+}
+
+export interface NomeLega {
+  id: string
+  nome: string
+  registrato: boolean
+}
+
+export interface Api {
+  modo: 'demo' | 'supabase'
+  sessione(): Promise<boolean>
+  nomi(codice: string): Promise<NomeLega[]>
+  entra(codice: string, id: string, pin: string, nuovo: boolean): Promise<void>
+  esci(): Promise<void>
+  carica(): Promise<Dati>
+  ascolta(cb: () => void): () => void
+
+  salvaFormazione(f: Omit<Formazione, 'giocatore_id'>): Promise<void>
+  segnala(prof_id: string, regola_id: string, nota: string): Promise<void>
+  vota(evento_id: string, valore: 1 | -1 | 0): Promise<void>
+  eliminaEvento(id: string): Promise<void>
+
+  // solo admin
+  decidi(evento_id: string, stato: StatoEvento): Promise<void>
+  salvaLega(l: Partial<Lega>): Promise<void>
+  aggiungiGiocatore(nome: string): Promise<void>
+  modificaGiocatore(id: string, patch: Partial<Pick<Giocatore, 'nome' | 'ruolo'>>): Promise<void>
+  eliminaGiocatore(id: string): Promise<void>
+  scollega(id: string): Promise<void>
+  salvaProf(p: Partial<Prof>): Promise<void>
+  eliminaProf(id: string): Promise<void>
+  salvaRegola(r: Partial<Regola>): Promise<void>
+  eliminaRegola(id: string): Promise<void>
+}

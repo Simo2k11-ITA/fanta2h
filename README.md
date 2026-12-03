@@ -1,0 +1,38 @@
+# Fanta2H
+
+Il fantaprof di classe, fatto per iPhone: si apre dal link, si aggiunge alla schermata Home e sembra un'app.
+
+- **Oggi**: i tuoi punti, chi è in classe adesso, gli eventi da confermare.
+- **Squadra**: tocchi i prof, scegli il capitano ⭐, salvi.
+- **Classifica**: settimana e generale.
+- **＋**: segnali un evento in tre tocchi (prof → cosa è successo → invia).
+- Il **profilo** (in alto a destra) serve all'admin per invitare, e per gestire regole, prof e giocatori.
+
+Ogni compagno entra con **nome + PIN di 4 cifre** scelto al primo accesso. L'admin crea l'elenco dei nomi e può resettare un PIN dimenticato.
+
+## Mettere online (una volta sola)
+
+1. Crea un progetto gratuito su [supabase.com](https://supabase.com) (regione Europa).
+2. **Authentication → Sign In / Providers → Email**: lascia attivo Email, **spegni "Confirm email"**.
+3. **SQL Editor**: incolla ed esegui `supabase/schema.sql`. Poi esegui il file con i dati della tua classe (prof, regole, orario, nomi: il primo nome con `ruolo = 'presidente'`). Il file con i dati veri resta sul tuo computer: i file `*.private.sql` non vanno su GitHub.
+4. **Project Settings → API**: copia *Project URL* e *anon public key*, poi:
+   ```bash
+   gh variable set VITE_SUPABASE_URL --body "https://xxxx.supabase.co"
+   gh variable set VITE_SUPABASE_ANON_KEY --body "eyJ..."
+   gh workflow run "Pubblica su GitHub Pages"
+   ```
+5. Il link da mandare è `https://<utente>.github.io/fanta2h/#c=CODICE` (il codice è in `select codice from lega;` e nell'app, nel profilo).
+
+## Sull'iPhone
+
+Apri il link in **Safari** → tasto Condividi → **Aggiungi alla schermata Home**. Poi apri l'app dall'icona ed entra con nome e PIN.
+
+## Sviluppo
+
+```bash
+npm install
+npm run dev
+```
+
+Senza `.env` l'app parte in **modalità demo** (solo su localhost) con dati inventati: codice `DEMO42`.
+L'icona si rigenera con `python3 scripts/icona.py`.

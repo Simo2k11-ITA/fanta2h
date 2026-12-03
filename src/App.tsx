@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Api, Dati } from './types'
+import { creaApi } from './api'
+import { AppCtx, Icona, Sheet, type Ctx, type Tab } from './ui'
+import Login from './screens/Login'
+import Oggi from './screens/Oggi'
+import Squadra from './screens/Squadra'
+import Classifica from './screens/Classifica'
+import Lega from './screens/Lega'
+import Segnala from './screens/Segnala'
+
+export default function App() {
+  const api = useMemo(creaApi, [])
+  const [fase, setFase] = useState<'avvio' | 'login' | 'app'>('avvio')
+
+  useEffect(() => {
+    if (!api) return
+    api.sessione().then((ok) => setFase(ok ? 'app' : 'login'))
+  }, [api])
+
+  if (!api) return <NonConfigurata />
+  if (fase === 'avvio') return <Caricamento />
+  if (fase === 'login') return <Login api={api} onEntrato={() => setFase('app')} />
+  return <Principale api={api} onEsci={() => setFase('login')} />
+}
+
+function Caricamento() {
+  return (
+    <div className="centro">
+      <div className="rotella" />
+    </div>
+  )
+}
+
+function NonConfigurata() {
+  return (
+    <div className="centro pad">
+      <div className="vetro scheda testo-centro">
+        <h2>Quasi pronta</h2>
+        <p className="tenue">Manca il collegamento al database. Se sei l’admin, segui la guida nel README.</p>
+      </div>
+    </div>
+  )
+}
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'oggi', label: 'Oggi' },
+  { id: 'squadra', label: 'Squadra' },
+  { id: 'classifica', label: 'Classifica' },
+]
+
+interface Domanda {
+  titolo: string
+  testo: string
+  bottone: string
+  distruttivo: boolean
+  risolvi: (ok: boolean) => void
+}
+
+function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
+  const [d, setD] = useState<Dati | null>(null)
+  const [errore, setErrore] = useState('')
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = sessionStorage.getItem('fanta2h-tab') as Tab
+    return TABS.some((x) => x.id === t) ? t : 'oggi'
+  })
+  const [profilo, setProfilo] = useState(false)
+  const [segnala, setSegnala] = useState<{ prof?: string } | null>(null)
+  const [msg, setMsg] = useState<{ t: string; k: number } | null>(null)
+  const [domanda, setDomanda] = useState<Domanda | null>(null)
+  const [, setTick] = useState(0)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
+
+  const ricarica = useCallback(async () => {
+    try {
+      setD(await api.carica())
+      setErrore('')
+    } catch (e) {
+      const m = (e as Error).message
+      if (m === 'Sessione scaduta') {
+        await api.esci()
+        onEsci()
+      } else setErrore(m)
+    }
+  }, [api, onEsci])
+
+  useEffect(() => {
+    ricarica()
+    const stop = api.ascolta(ricarica)
+    const vis = () => document.visibilityState === 'visible' && ricarica()
+    document.addEventListener('visibilitychange', vis)
+    const t = setInterval(() => setTick((x) => x + 1), 60_000) // l'ora corrente cambia
+    return () => {
+      stop()
+      document.removeEventListener('visibilitychange', vis)
+      clearInterval(t)
+    }
+  }, [api, ricarica])
+
+  useEffect(() => {
+    sessionStorage.setItem('fanta2h-tab', tab)
+    window.scrollTo({ top: 0 })
+  }, [tab])
+
+  const toast = useCallback((t: string) => {
+    clearTimeout(timer.current)
+    setMsg({ t, k: Date.now() })
+    timer.current = setTimeout(() => setMsg(null), 2600)
+  }, [])
+
+  const esegui = useCallback(
+    async (fn: () => Promise<unknown>, ok?: string) => {
+      try {
+        await fn()
+        if (ok) toast(ok)
+        await ricarica()
+        return true
+      } catch (e) {
+        toast((e as Error).message || 'Qualcosa è andato storto')
+        return false
+      }
+    },
+    [ricarica, toast],
+  )
+
+  const chiedi = useCallback(
+    (titolo: string, testo: string, bottone: string, distruttivo = false) =>
+      new Promise<boolean>((risolvi) => setDomanda({ titolo, testo, bottone, distruttivo, risolvi })),
+    [],
+  )
+
+  if (!d)
+    return (
+      <div className="centro pad">
+        {errore ? (
+          <div className="vetro scheda testo-centro">
+            <h2>Non riesco a caricare</h2>
+            <p className="tenue">{errore}</p>
+            <button className="bottone" onClick={ricarica}>
+              Riprova
+            </button>
+          </div>
+        ) : (
+          <div className="rotella" />
+        )}
+      </div>
+    )
+
+  const ctx: Ctx = {
+    d,
+    api,
+    ricarica,
+    esegui,
+    toast,
+    chiedi,
+    segnala: (prof) => setSegnala({ prof }),
+    vai: setTab,
+    profilo: () => setProfilo(true),
+  }
+
+  return (
+    <AppCtx.Provider value={ctx}>
+      {api.modo === 'demo' && <div className="demo-badge">DEMO · dati inventati</div>}
+      <main className="pagina" key={tab}>
+        {tab === 'oggi' && <Oggi />}
+        {tab === 'squadra' && <Squadra />}
+        {tab === 'classifica' && <Classifica />}
+      </main>
+
+      <nav className="tabbar">
+        <div className="tabbar-vetro vetro">
+          {TABS.map((t) => (
+            <TabBtn key={t.id} t={t} attivo={tab === t.id} onClick={() => setTab(t.id)} />
+          ))}
+        </div>
+        <button className="fab" onClick={() => setSegnala({})} aria-label="Segnala un evento">
+          <Icona n="piu" size={30} />
+        </button>
+      </nav>
+
+      {profilo && (
+        <Sheet titolo="Profilo" onClose={() => setProfilo(false)}>
+          <Lega
+            onEsci={async () => {
+              await api.esci()
+              onEsci()
+            }}
+          />
+        </Sheet>
+      )}
+
+      {segnala && <Segnala profIniziale={segnala.prof} onClose={() => setSegnala(null)} />}
+
+      {msg && (
+        <div className="toast vetro" key={msg.k}>
+          {msg.t}
+        </div>
+      )}
+
+      {domanda && (
+        <div className="alert-fondo">
+          <div className="alert vetro" role="alertdialog">
+            <strong>{domanda.titolo}</strong>
+            <p>{domanda.testo}</p>
+            <div className="alert-bottoni">
+              <button
+                onClick={() => {
+                  domanda.risolvi(false)
+                  setDomanda(null)
+                }}
+              >
+                Annulla
+              </button>
+              <button
+                className={domanda.distruttivo ? 'rosso' : 'forte'}
+                onClick={() => {
+                  domanda.risolvi(true)
+                  setDomanda(null)
+                }}
+              >
+                {domanda.bottone}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppCtx.Provider>
+  )
+}
+
+function TabBtn({ t, attivo, onClick }: { t: { id: Tab; label: string }; attivo: boolean; onClick: () => void }) {
+  return (
+    <button className={'tab' + (attivo ? ' attivo' : '')} onClick={onClick}>
+      <Icona n={t.id} size={24} fill={attivo && t.id !== 'classifica'} />
+      <span>{t.label}</span>
+    </button>
+  )
+}
