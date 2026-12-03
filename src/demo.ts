@@ -98,7 +98,7 @@ function iniziale(): Stato {
   }
 
   return {
-    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 10, titolari: 3, voti_necessari: 3 },
+    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 14, titolari: 3, voti_necessari: 3 },
     giocatori, pin: {}, prof, regole, orario, formazioni, eventi, voti, me: null,
   }
 }

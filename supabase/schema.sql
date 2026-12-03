@@ -10,7 +10,7 @@ create table if not exists lega (
   id int primary key default 1 check (id = 1),
   nome text not null default 'Fanta2H',
   codice text not null default upper(substr(md5(random()::text), 1, 6)),
-  budget int not null default 10 check (budget between 1 and 100),
+  budget int not null default 14 check (budget between 1 and 100),
   titolari int not null default 3 check (titolari between 1 and 8),
   voti_necessari int not null default 3 check (voti_necessari between 1 and 30)
 );
