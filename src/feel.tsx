@@ -5,7 +5,12 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 // iOS non ha navigator.vibrate: un interruttore nativo (input switch) creato e cliccato al volo
 // fa scattare la Taptic Engine (Safari iOS 18+). Su Android si usa navigator.vibrate.
 
+let ultimo = 0
 export function haptic(ms = 10) {
+  // due colpi nello stesso istante (tocco + azione) si sentirebbero come uno solo "sporco"
+  const ora = performance.now()
+  if (ora - ultimo < 35) return
+  ultimo = ora
   if (typeof navigator.vibrate === 'function') {
     try {
       if (navigator.vibrate(ms)) return
@@ -29,8 +34,11 @@ export function haptic(ms = 10) {
   }
 }
 
-// Come in posto-bus: sopra ogni pulsante c'è un interruttore nativo invisibile.
-// Toccandolo col dito iOS fa vibrare sempre, anche dove il "click al volo" qui sopra non basta.
+// Come in posto-bus: un interruttore nativo invisibile sopra il pulsante; toccandolo iOS vibra sempre.
+// Però l'interruttore "trattiene" il dito (per far scorrere la levetta) e la pagina non scorre:
+// quindi va solo sui comandi fissi, dove non si scorre mai.
+const FISSI = '.tab, .fab, .dock-bottone, .sheet-presa .tondo'
+
 function hz() {
   const i = document.createElement('input')
   i.type = 'checkbox'
@@ -48,20 +56,31 @@ function armaPulsante(b: HTMLElement) {
   if (getComputedStyle(b).position === 'static') b.style.position = 'relative'
   b.append(hz())
 }
-/** Da chiamare una volta all'avvio: arma tutti i pulsanti, anche quelli che compaiono dopo. */
+/** Da chiamare una volta all'avvio. */
 export function avviaVibrazioneTocchi() {
-  const arma = (root: ParentNode) => root.querySelectorAll<HTMLElement>('button').forEach(armaPulsante)
+  const arma = (root: ParentNode) => root.querySelectorAll<HTMLElement>(FISSI).forEach(armaPulsante)
   arma(document)
   new MutationObserver((ms) => {
     for (const m of ms) {
-      if (m.target instanceof HTMLElement && m.target.tagName === 'BUTTON') armaPulsante(m.target)
+      if (m.target instanceof HTMLElement && m.target.matches(FISSI)) armaPulsante(m.target)
       m.addedNodes.forEach((n) => {
         if (!(n instanceof HTMLElement)) return
-        if (n.tagName === 'BUTTON') armaPulsante(n)
+        if (n.matches(FISSI)) armaPulsante(n)
         arma(n)
       })
     }
   }).observe(document.body, { childList: true, subtree: true })
+
+  // tutti gli altri pulsanti: un colpetto quando il tocco diventa un click vero
+  // (se il dito scorre, il click non arriva e la pagina scorre normalmente)
+  document.addEventListener(
+    'click',
+    (e) => {
+      const b = (e.target as Element | null)?.closest?.('button')
+      if (b && !b.disabled && !b.querySelector(':scope > .hz')) haptic(8)
+    },
+    true,
+  )
 }
 
 let timers: ReturnType<typeof setTimeout>[] = []
