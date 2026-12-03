@@ -1992,58 +1992,34 @@ button.riga {
 
 /* ───────── Stili (si scelgono nel profilo) ───────── */
 
-/* Pellicola: minimal, niente colori sullo sfondo. Solo grigi sfumati e grana a pixel come una pellicola */
+/* Pellicola: sfondo nero con sfumature grigie leggere, puntinate (l'immagine la crea stile.ts).
+   Sempre scuro, anche se l'iPhone è in modalità chiara. */
 html[data-stile='pellicola'] {
-  --accento: #2c2e33;
-  --accento-2: #5a5d64;
-  --fondo: #e7e7e5;
-  --t2: rgba(20, 20, 22, 0.58);
-  --t3: rgba(20, 20, 22, 0.32);
-  --linea: rgba(20, 20, 22, 0.08);
-  --ombra: 0 10px 34px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06);
-  --riempi: rgba(120, 120, 120, 0.12);
+  color-scheme: dark;
+  --accento: #6c6f77;
+  --accento-2: #44474d;
+  --accento-testo: #d6d7da;
+  --verde: #32d74b;
+  --rosso: #ff453a;
+  --t1: #f2f2f2;
+  --t2: rgba(240, 240, 240, 0.6);
+  --t3: rgba(240, 240, 240, 0.3);
+  --fondo: #000;
+  --vetro: rgba(34, 34, 36, 0.5);
+  --vetro-forte: rgba(44, 44, 46, 0.86);
+  --bordo: rgba(255, 255, 255, 0.11);
+  --linea: rgba(255, 255, 255, 0.08);
+  --ombra: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --luce: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  --riempi: rgba(128, 128, 128, 0.2);
 }
 html[data-stile='pellicola'] body::before {
-  inset: -6%;
+  inset: 0;
   filter: none;
   opacity: 1;
-  background:
-    var(--grana, none) 0 0 / 192px 192px,
-    radial-gradient(70% 55% at 20% 10%, rgba(255, 255, 255, 0.85), transparent 70%),
-    radial-gradient(60% 50% at 90% 95%, rgba(0, 0, 0, 0.1), transparent 70%),
-    linear-gradient(170deg, #f1f1ef, #d6d6d3);
-  background-blend-mode: soft-light, normal, normal, normal;
+  animation: none;
+  background: #000 var(--sfondo-pellicola, none) center / cover no-repeat;
   image-rendering: pixelated;
-  will-change: transform;
-  animation: grana 0.9s steps(1) infinite;
-}
-@media (prefers-color-scheme: dark) {
-  html[data-stile='pellicola'] {
-    --accento: #6c6f77;
-    --accento-2: #44474d;
-    --fondo: #0c0c0d;
-    --accento-testo: #d6d7da;
-    --t2: rgba(240, 240, 240, 0.6);
-    --t3: rgba(240, 240, 240, 0.3);
-    --vetro: rgba(38, 38, 40, 0.55);
-    --vetro-forte: rgba(46, 46, 48, 0.86);
-    --riempi: rgba(128, 128, 128, 0.2);
-  }
-  html[data-stile='pellicola'] body::before {
-    background:
-      var(--grana, none) 0 0 / 192px 192px,
-      radial-gradient(70% 55% at 20% 8%, rgba(255, 255, 255, 0.09), transparent 70%),
-      radial-gradient(60% 50% at 90% 95%, rgba(255, 255, 255, 0.04), transparent 70%),
-      linear-gradient(170deg, #1b1b1d, #070708);
-    background-blend-mode: overlay, normal, normal, normal;
-  }
-}
-@keyframes grana {
-  0% { transform: translate(0, 0); }
-  20% { transform: translate(-1.5%, 1%); }
-  40% { transform: translate(1%, -1.5%); }
-  60% { transform: translate(-1%, -0.5%); }
-  80% { transform: translate(1.5%, 1%); }
 }
 
 /* Tramonto: arancio, rosa e viola */
@@ -2129,8 +2105,7 @@ html[data-stile='menta'] body::before {
     radial-gradient(70% 60% at 60% 95%, rgba(48, 209, 88, 0.6), transparent 70%), #8e8cf0;
 }
 .anteprima-pellicola {
-  background: var(--grana, none) 0 0 / 96px 96px, linear-gradient(160deg, #f2f2f0, #9a9a98);
-  background-blend-mode: soft-light, normal;
+  background: #000 var(--sfondo-pellicola, none) 20% 0 / 260% auto no-repeat;
   image-rendering: pixelated;
 }
 .anteprima-tramonto {
