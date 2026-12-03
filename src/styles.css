@@ -277,7 +277,7 @@ p {
 }
 
 .accento {
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
 }
 
 .spento {
@@ -294,7 +294,7 @@ p {
   height: 30px;
   border-radius: 50%;
   border: 3px solid var(--riempi);
-  border-top-color: var(--accento);
+  border-top-color: var(--accento-testo, var(--accento));
   animation: gira 0.8s linear infinite;
   margin: 24px auto;
 }
@@ -331,7 +331,7 @@ p {
   border-radius: 99px;
   font-weight: 600;
   background: var(--riempi);
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
   transition: transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1), opacity 0.15s;
 }
 
@@ -368,7 +368,7 @@ p {
 .link {
   display: block;
   margin: 16px auto 0;
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
   font-weight: 500;
 }
 
@@ -399,7 +399,7 @@ p {
 }
 
 .campo:focus {
-  border-color: var(--accento);
+  border-color: var(--accento-testo, var(--accento));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accento) 18%, transparent);
 }
 
@@ -491,7 +491,7 @@ p {
   border-radius: 99px;
   font-size: 20px;
   font-weight: 500;
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
 }
 
 .stepper button:disabled {
@@ -734,7 +734,7 @@ button.riga:active:not(:disabled) {
 }
 
 .tab.attivo {
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
   background: color-mix(in srgb, var(--accento) 12%, transparent);
 }
 
@@ -747,7 +747,7 @@ button.riga:active:not(:disabled) {
   display: grid;
   place-items: center;
   color: #fff;
-  background: linear-gradient(150deg, #3fa0ff, var(--accento) 45%, var(--accento-2));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accento) 70%, #fff), var(--accento) 45%, var(--accento-2));
   box-shadow: 0 10px 26px color-mix(in srgb, var(--accento) 45%, transparent), inset 0 1.5px 0 rgba(255, 255, 255, 0.5),
     inset 0 -3px 8px rgba(0, 0, 0, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -892,7 +892,7 @@ button.riga:active:not(:disabled) {
 
 .alert-bottoni button {
   height: 46px;
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
   font-size: 17px;
 }
 
@@ -1015,7 +1015,7 @@ button.riga:active:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
   font-size: 17px;
   margin-bottom: 18px;
 }
@@ -1448,7 +1448,7 @@ button.riga:active:not(:disabled) {
 }
 
 .figurina.tit {
-  border-color: var(--accento);
+  border-color: var(--accento-testo, var(--accento));
   box-shadow: 0 0 0 2px var(--accento), var(--ombra);
 }
 
@@ -1573,7 +1573,7 @@ button.riga:active:not(:disabled) {
 
 .prof-chip.scelto {
   background: color-mix(in srgb, var(--accento) 14%, transparent);
-  border-color: var(--accento);
+  border-color: var(--accento-testo, var(--accento));
 }
 
 .prof-chip .live {
@@ -1787,7 +1787,7 @@ button.riga {
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.12em;
-  color: var(--accento);
+  color: var(--accento-testo, var(--accento));
   background: var(--vetro-forte);
   border: 1px solid var(--bordo);
 }
@@ -1988,4 +1988,160 @@ button.riga {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ───────── Stili (si scelgono nel profilo) ───────── */
+
+/* Pellicola: minimal, niente colori sullo sfondo. Solo grigi sfumati e grana a pixel come una pellicola */
+html[data-stile='pellicola'] {
+  --accento: #2c2e33;
+  --accento-2: #5a5d64;
+  --fondo: #e7e7e5;
+  --t2: rgba(20, 20, 22, 0.58);
+  --t3: rgba(20, 20, 22, 0.32);
+  --linea: rgba(20, 20, 22, 0.08);
+  --ombra: 0 10px 34px rgba(0, 0, 0, 0.1), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --riempi: rgba(120, 120, 120, 0.12);
+}
+html[data-stile='pellicola'] body::before {
+  inset: -6%;
+  filter: none;
+  opacity: 1;
+  background:
+    var(--grana, none) 0 0 / 192px 192px,
+    radial-gradient(70% 55% at 20% 10%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(60% 50% at 90% 95%, rgba(0, 0, 0, 0.1), transparent 70%),
+    linear-gradient(170deg, #f1f1ef, #d6d6d3);
+  background-blend-mode: soft-light, normal, normal, normal;
+  image-rendering: pixelated;
+  will-change: transform;
+  animation: grana 0.9s steps(1) infinite;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='pellicola'] {
+    --accento: #6c6f77;
+    --accento-2: #44474d;
+    --fondo: #0c0c0d;
+    --accento-testo: #d6d7da;
+    --t2: rgba(240, 240, 240, 0.6);
+    --t3: rgba(240, 240, 240, 0.3);
+    --vetro: rgba(38, 38, 40, 0.55);
+    --vetro-forte: rgba(46, 46, 48, 0.86);
+    --riempi: rgba(128, 128, 128, 0.2);
+  }
+  html[data-stile='pellicola'] body::before {
+    background:
+      var(--grana, none) 0 0 / 192px 192px,
+      radial-gradient(70% 55% at 20% 8%, rgba(255, 255, 255, 0.09), transparent 70%),
+      radial-gradient(60% 50% at 90% 95%, rgba(255, 255, 255, 0.04), transparent 70%),
+      linear-gradient(170deg, #1b1b1d, #070708);
+    background-blend-mode: overlay, normal, normal, normal;
+  }
+}
+@keyframes grana {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-1.5%, 1%); }
+  40% { transform: translate(1%, -1.5%); }
+  60% { transform: translate(-1%, -0.5%); }
+  80% { transform: translate(1.5%, 1%); }
+}
+
+/* Tramonto: arancio, rosa e viola */
+html[data-stile='tramonto'] {
+  --accento: #ff5e3a;
+  --accento-2: #ff2d78;
+}
+html[data-stile='tramonto'] body::before {
+  background:
+    radial-gradient(38% 30% at 12% 14%, rgba(255, 149, 0, 0.55), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(255, 45, 120, 0.45), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(175, 82, 222, 0.42), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(255, 94, 58, 0.4), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(255, 204, 0, 0.35), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='tramonto'] {
+    --accento: #ff6a45;
+  }
+}
+
+/* Menta: verde acqua e azzurro */
+html[data-stile='menta'] {
+  --accento: #00a88f;
+  --accento-2: #30b0c7;
+}
+html[data-stile='menta'] body::before {
+  background:
+    radial-gradient(38% 30% at 12% 14%, rgba(0, 199, 170, 0.5), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(48, 176, 199, 0.45), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(52, 199, 89, 0.38), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(90, 200, 250, 0.4), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(0, 168, 143, 0.35), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='menta'] {
+    --accento: #00bfa3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-stile] body::before {
+    animation: none;
+  }
+}
+
+/* scelta dello stile nel profilo */
+.stili {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+.stile-btn {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
+  transition: transform 0.35s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.stile-btn:active {
+  transform: scale(0.92);
+}
+.stile-btn.scelto {
+  color: var(--t1);
+}
+.stile-anteprima {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--linea);
+  transition: box-shadow 0.2s;
+}
+.stile-btn.scelto .stile-anteprima {
+  box-shadow: 0 0 0 2.5px var(--fondo), 0 0 0 4.5px var(--accento);
+}
+.anteprima-vetro {
+  background:
+    radial-gradient(60% 60% at 20% 20%, rgba(10, 132, 255, 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 30%, rgba(255, 55, 95, 0.7), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(48, 209, 88, 0.6), transparent 70%), #8e8cf0;
+}
+.anteprima-pellicola {
+  background: var(--grana, none) 0 0 / 96px 96px, linear-gradient(160deg, #f2f2f0, #9a9a98);
+  background-blend-mode: soft-light, normal;
+  image-rendering: pixelated;
+}
+.anteprima-tramonto {
+  background:
+    radial-gradient(60% 60% at 20% 20%, rgba(255, 149, 0, 0.9), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(255, 45, 120, 0.8), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(175, 82, 222, 0.7), transparent 70%), #ff7a59;
+}
+.anteprima-menta {
+  background:
+    radial-gradient(60% 60% at 20% 20%, rgba(0, 199, 170, 0.9), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(90, 200, 250, 0.8), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(52, 199, 89, 0.7), transparent 70%), #3cc4b0;
 }

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
 import { FREQUENZE, iniziali, segno, sonoAdmin } from '../logic'
 import { Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
-import { chiediGiro, fermaGiro, tre } from '../feel'
+import { chiediGiro, fermaGiro, tre, vibra } from '../feel'
+import { STILI, applicaStile, stileAttuale } from '../stile'
 
 const COLORI = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff6482', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#ac8e68']
 const RUOLI = { presidente: 'Presidente', admin: 'Admin', giocatore: 'Giocatore' }
@@ -34,6 +35,8 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
           Esci
         </button>
       </section>
+
+      <SceltaStile />
 
       <Effetto3D />
 
@@ -121,6 +124,32 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
       {modGioc && <EditGiocatore g={modGioc} onClose={() => setModGioc(null)} />}
       {impostazioni && <EditLega onClose={() => setImpostazioni(false)} />}
     </>
+  )
+}
+
+function SceltaStile() {
+  const [stile, setStile] = useState(stileAttuale())
+  return (
+    <section className="vetro scheda">
+      <p className="sopratitolo">Stile</p>
+      <div className="stili">
+        {STILI.map((x) => (
+          <button
+            key={x.v}
+            className={'stile-btn' + (x.v === stile ? ' scelto' : '')}
+            onClick={() => {
+              if (x.v === stile) return
+              vibra.scelta()
+              applicaStile(x.v)
+              setStile(x.v)
+            }}
+          >
+            <span className={'stile-anteprima anteprima-' + x.v} />
+            {x.nome}
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
 
