@@ -29,6 +29,41 @@ export function haptic(ms = 10) {
   }
 }
 
+// Come in posto-bus: sopra ogni pulsante c'è un interruttore nativo invisibile.
+// Toccandolo col dito iOS fa vibrare sempre, anche dove il "click al volo" qui sopra non basta.
+function hz() {
+  const i = document.createElement('input')
+  i.type = 'checkbox'
+  i.setAttribute('switch', '')
+  i.className = 'hz'
+  i.setAttribute('aria-hidden', 'true')
+  i.tabIndex = -1
+  i.addEventListener('change', () => {
+    i.checked = false
+  })
+  return i
+}
+function armaPulsante(b: HTMLElement) {
+  if (b.querySelector(':scope > .hz')) return
+  if (getComputedStyle(b).position === 'static') b.style.position = 'relative'
+  b.append(hz())
+}
+/** Da chiamare una volta all'avvio: arma tutti i pulsanti, anche quelli che compaiono dopo. */
+export function avviaVibrazioneTocchi() {
+  const arma = (root: ParentNode) => root.querySelectorAll<HTMLElement>('button').forEach(armaPulsante)
+  arma(document)
+  new MutationObserver((ms) => {
+    for (const m of ms) {
+      if (m.target instanceof HTMLElement && m.target.tagName === 'BUTTON') armaPulsante(m.target)
+      m.addedNodes.forEach((n) => {
+        if (!(n instanceof HTMLElement)) return
+        if (n.tagName === 'BUTTON') armaPulsante(n)
+        arma(n)
+      })
+    }
+  }).observe(document.body, { childList: true, subtree: true })
+}
+
 let timers: ReturnType<typeof setTimeout>[] = []
 /** Una serie di colpetti: ogni numero è il momento (ms) di un colpo. */
 export function hapticSerie(momenti: number[]) {

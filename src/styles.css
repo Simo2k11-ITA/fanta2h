@@ -138,6 +138,22 @@ button:disabled {
   cursor: default;
 }
 
+/* interruttore nativo invisibile sopra i pulsanti: toccandolo iOS fa vibrare (come in posto-bus) */
+.hz {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0.011;
+  z-index: 3;
+  cursor: pointer;
+  border-radius: inherit;
+}
+button:disabled > .hz {
+  display: none;
+}
+
 h1,
 h2,
 h3,
