@@ -194,6 +194,17 @@ export function creaDemo(): Api {
       if (valore !== 0) s.voti.push({ evento_id, giocatore_id: me.id, valore })
       salva()
     },
+    async cambiaFoto(foto) {
+      await pausa()
+      const me = io()
+      me.foto = foto ? await new Promise<string>((ok, ko) => {
+        const r = new FileReader()
+        r.onload = () => ok(r.result as string)
+        r.onerror = () => ko(new Error('Non riesco a leggere la foto'))
+        r.readAsDataURL(foto)
+      }) : null
+      salva()
+    },
     async eliminaEvento(id) {
       s.eventi = s.eventi.filter((e) => e.id !== id)
       s.voti = s.voti.filter((v) => v.evento_id !== id)
@@ -232,6 +243,11 @@ export function creaDemo(): Api {
       admin()
       delete s.pin[id]
       s.giocatori = s.giocatori.map((g) => (g.id === id ? { ...g, user_id: null } : g))
+      salva()
+    },
+    async togliFoto(id) {
+      admin()
+      s.giocatori = s.giocatori.map((g) => (g.id === id ? { ...g, foto: null } : g))
       salva()
     },
     async salvaProf(p) {

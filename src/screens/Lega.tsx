@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
-import { FREQUENZE, iniziali, segno, sonoAdmin } from '../logic'
-import { Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
+import { FREQUENZE, segno, sonoAdmin } from '../logic'
+import { Avatar, Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
 import { chiediGiro, fermaGiro, tre, vibra } from '../feel'
 import { STILI, applicaStile, stileAttuale } from '../stile'
+import { preparaFoto } from '../foto'
 
 const COLORI = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff6482', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#ac8e68']
 const RUOLI = { presidente: 'Presidente', admin: 'Admin', giocatore: 'Giocatore' }
 
 export default function Lega({ onEsci }: { onEsci: () => void }) {
-  const { d, chiedi } = useApp()
+  const { d } = useApp()
   const admin = sonoAdmin(d)
   const [vista, setVista] = useState<'regole' | 'prof' | 'giocatori'>('regole')
   const [modRegola, setModRegola] = useState<Partial<Regola> | null>(null)
@@ -22,19 +23,7 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
 
   return (
     <>
-      <section className="vetro scheda profilo">
-        <span className="avatar grande">{iniziali(d.me.nome)}</span>
-        <span className="riga-testo">
-          <strong>{d.me.nome}</strong>
-          <small>{RUOLI[d.me.ruolo]}</small>
-        </span>
-        <button
-          className="bottone piccolo"
-          onClick={async () => (await chiedi('Uscire?', 'Per rientrare ti servirà il tuo PIN.', 'Esci')) && onEsci()}
-        >
-          Esci
-        </button>
-      </section>
+      <MioProfilo onEsci={onEsci} />
 
       <SceltaStile />
 
@@ -124,6 +113,65 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
       {modGioc && <EditGiocatore g={modGioc} onClose={() => setModGioc(null)} />}
       {impostazioni && <EditLega onClose={() => setImpostazioni(false)} />}
     </>
+  )
+}
+
+function MioProfilo({ onEsci }: { onEsci: () => void }) {
+  const { d, api, esegui, chiedi } = useApp()
+  const [carico, setCarico] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const scegli = () => input.current?.click()
+  const cambia = async (file: File | undefined) => {
+    if (!file) return
+    setCarico(true)
+    await esegui(async () => api.cambiaFoto(await preparaFoto(file)), 'Foto aggiornata')
+    setCarico(false)
+  }
+  return (
+    <section className="vetro scheda profilo">
+      <button className={'foto-mia' + (carico ? ' carico' : '')} onClick={scegli} disabled={carico} aria-label="Cambia la tua foto profilo">
+        <Avatar g={d.me} grande />
+        <span className="foto-badge">
+          <Icona n="foto" size={13} />
+        </span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          cambia(e.target.files?.[0])
+          e.target.value = '' // così si può riscegliere la stessa foto
+        }}
+      />
+      <span className="riga-testo">
+        <strong>{d.me.nome}</strong>
+        <small>{RUOLI[d.me.ruolo]}</small>
+        <span className="foto-link">
+          <button onClick={scegli} disabled={carico}>
+            {carico ? 'Carico…' : d.me.foto ? 'Cambia foto' : 'Metti una foto'}
+          </button>
+          {d.me.foto && !carico && (
+            <button
+              className="rosso"
+              onClick={async () => {
+                if (await chiedi('Togliere la foto?', 'Al suo posto torneranno le tue iniziali.', 'Togli', true))
+                  esegui(() => api.cambiaFoto(null), 'Foto tolta')
+              }}
+            >
+              Togli
+            </button>
+          )}
+        </span>
+      </span>
+      <button
+        className="bottone piccolo"
+        onClick={async () => (await chiedi('Uscire?', 'Per rientrare ti servirà il tuo PIN.', 'Esci')) && onEsci()}
+      >
+        Esci
+      </button>
+    </section>
   )
 }
 
@@ -266,7 +314,7 @@ function Giocatori({ admin, onApri }: { admin: boolean; onApri: (g: Giocatore) =
       <div className="vetro lista">
         {d.giocatori.map((g) => (
           <button key={g.id} className="riga" disabled={!admin} onClick={() => onApri(g)}>
-            <span className="avatar">{iniziali(g.nome)}</span>
+            <Avatar g={g} />
             <span className="riga-testo">
               <strong>
                 {g.nome}
@@ -317,6 +365,20 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
             <span className="riga-testo">
               <strong>{g.ruolo === 'admin' ? 'Togli admin' : 'Rendi admin'}</strong>
               <small>Gli admin approvano eventi e modificano regole e prof</small>
+            </span>
+          </button>
+        )}
+        {g.foto && !io && (
+          <button
+            className="riga"
+            onClick={async () => {
+              if (await chiedi('Togliere la foto?', `Al posto della foto di ${g.nome} torneranno le iniziali.`, 'Togli', true))
+                fai(() => api.togliFoto(g.id), 'Foto tolta')
+            }}
+          >
+            <span className="riga-testo">
+              <strong>Togli foto profilo</strong>
+              <small>Se non è adatta alla classe</small>
             </span>
           </button>
         )}

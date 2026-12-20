@@ -23,6 +23,8 @@ function traduci(msg: string): string {
   if (/Failed to fetch|NetworkError/i.test(msg)) return 'Niente connessione'
   if (/signups not allowed/i.test(msg)) return 'Le registrazioni sono chiuse nelle impostazioni di Supabase'
   if (/email.*invalid|invalid.*email/i.test(msg)) return 'Supabase ha rifiutato l’email tecnica: avvisa l’admin'
+  if (/Bucket not found|imposta_foto/i.test(msg)) return 'Le foto non sono ancora attive: l’admin deve rieseguire supabase/schema.sql'
+  if (/too large|exceeded the maximum|mime type/i.test(msg)) return 'Questa foto non va bene: provane un’altra'
   return msg
 }
 
@@ -36,6 +38,13 @@ const password = (id: string, pin: string) => `fanta2h:${pin}:${id}`
 function creaSupabase(url: string, key: string): Api {
   const sb = createClient(url, key, { auth: { persistSession: true, storageKey: 'fanta2h-auth' } })
   let mioId: string | null = null
+
+  // se il database è di prima della foto profilo (colonna mancante) l'app funziona lo stesso
+  async function caricaGiocatori() {
+    const r = await sb.from('giocatori').select('id,nome,ruolo,user_id,foto').order('nome')
+    if (r.error && /foto/.test(r.error.message)) return sb.from('giocatori').select('id,nome,ruolo,user_id').order('nome')
+    return r
+  }
 
   async function utente() {
     const { data } = await sb.auth.getSession()
@@ -94,7 +103,7 @@ function creaSupabase(url: string, key: string): Api {
       const u = await utente()
       const [lega, giocatori, prof, regole, orario, formazioni, eventi, voti] = await Promise.all([
         sb.from('lega').select('nome,codice,budget,titolari,voti_necessari').eq('id', 1).single(),
-        sb.from('giocatori').select('id,nome,ruolo,user_id').order('nome'),
+        caricaGiocatori(),
         sb.from('prof').select('*').order('ordine').order('alias'),
         sb.from('regole').select('*').order('punti', { ascending: false }),
         sb.from('orario').select('*'),
@@ -148,6 +157,19 @@ function creaSupabase(url: string, key: string): Api {
     async eliminaEvento(id) {
       check(await sb.from('eventi').delete().eq('id', id))
     },
+    async cambiaFoto(foto) {
+      if (!mioId) throw new Error('Sessione scaduta')
+      const file = `${mioId}.jpg`
+      const bucket = sb.storage.from('foto')
+      if (foto) {
+        check(await bucket.upload(file, foto, { upsert: true, contentType: 'image/jpeg', cacheControl: '31536000' }))
+        // ?v= cambia a ogni foto nuova, così nessuno vede quella vecchia dalla cache
+        check(await sb.rpc('imposta_foto', { p_url: `${bucket.getPublicUrl(file).data.publicUrl}?v=${Date.now()}` }))
+      } else {
+        check(await sb.rpc('imposta_foto', { p_url: null }))
+        await bucket.remove([file])
+      }
+    },
 
     async decidi(evento_id, stato) {
       check(await sb.from('eventi').update({ stato }).eq('id', evento_id))
@@ -166,6 +188,10 @@ function creaSupabase(url: string, key: string): Api {
     },
     async scollega(id) {
       check(await sb.rpc('scollega', { p_id: id }))
+    },
+    async togliFoto(id) {
+      check(await sb.from('giocatori').update({ foto: null }).eq('id', id))
+      await sb.storage.from('foto').remove([`${id}.jpg`])
     },
     async salvaProf(p) {
       const { id, ...resto } = p

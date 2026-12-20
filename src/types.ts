@@ -15,6 +15,8 @@ export interface Giocatore {
   nome: string
   ruolo: Ruolo
   user_id: string | null
+  /** URL della foto profilo, se l'ha messa */
+  foto?: string | null
 }
 
 export interface Prof {
@@ -98,6 +100,8 @@ export interface Api {
   segnala(prof_id: string, regola_id: string, nota: string): Promise<void>
   vota(evento_id: string, valore: 1 | -1 | 0): Promise<void>
   eliminaEvento(id: string): Promise<void>
+  /** La tua foto profilo (JPEG già rimpicciolito); null per toglierla. */
+  cambiaFoto(foto: Blob | null): Promise<void>
 
   // solo admin
   decidi(evento_id: string, stato: StatoEvento): Promise<void>
@@ -106,6 +110,7 @@ export interface Api {
   modificaGiocatore(id: string, patch: Partial<Pick<Giocatore, 'nome' | 'ruolo'>>): Promise<void>
   eliminaGiocatore(id: string): Promise<void>
   scollega(id: string): Promise<void>
+  togliFoto(id: string): Promise<void>
   salvaProf(p: Partial<Prof>): Promise<void>
   eliminaProf(id: string): Promise<void>
   salvaRegola(r: Partial<Regola>): Promise<void>

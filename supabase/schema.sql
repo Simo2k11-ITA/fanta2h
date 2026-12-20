@@ -20,8 +20,11 @@ create table if not exists giocatori (
   nome text not null unique,
   ruolo text not null default 'giocatore' check (ruolo in ('presidente', 'admin', 'giocatore')),
   user_id uuid unique references auth.users on delete set null,
+  foto text,
   creato timestamptz not null default now()
 );
+-- per chi aveva già il database prima della foto profilo
+alter table giocatori add column if not exists foto text;
 
 -- email tecnica usata per il login (nome + PIN): nessuno la legge direttamente
 create table if not exists accessi (
@@ -149,6 +152,43 @@ end $$;
 
 grant execute on function nomi_lega(text), email_accesso(text, uuid) to anon, authenticated;
 grant execute on function reclama(text, uuid), scollega(uuid) to authenticated;
+
+-- ───────────────────────── Foto profilo ─────────────────────────
+
+-- ognuno cambia solo la propria foto: deve essere il file <suo id>.jpg nel bucket "foto"
+create or replace function imposta_foto(p_url text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := mio_id();
+begin
+  if me is null then raise exception 'Accesso mancante'; end if;
+  if p_url is not null and p_url !~ ('/storage/v1/object/public/foto/' || me::text || '\.jpg(\?v=[0-9]+)?$') then
+    raise exception 'Foto non valida';
+  end if;
+  update giocatori set foto = p_url where id = me;
+end $$;
+
+grant execute on function imposta_foto(text) to authenticated;
+
+-- le foto stanno in Supabase Storage (bucket pubblico, solo JPEG piccoli: l'app le rimpicciolisce)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('foto', 'foto', true, 524288, array['image/jpeg'])
+on conflict (id) do update
+  set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "fanta2h foto: membri leggono" on storage.objects;
+create policy "fanta2h foto: membri leggono" on storage.objects for select to authenticated
+  using (bucket_id = 'foto' and public.mio_id() is not null);
+drop policy if exists "fanta2h foto: carichi la tua" on storage.objects;
+create policy "fanta2h foto: carichi la tua" on storage.objects for insert to authenticated
+  with check (bucket_id = 'foto' and name = public.mio_id()::text || '.jpg');
+drop policy if exists "fanta2h foto: cambi la tua" on storage.objects;
+create policy "fanta2h foto: cambi la tua" on storage.objects for update to authenticated
+  using (bucket_id = 'foto' and name = public.mio_id()::text || '.jpg')
+  with check (bucket_id = 'foto' and name = public.mio_id()::text || '.jpg');
+drop policy if exists "fanta2h foto: togli la tua (o l'admin)" on storage.objects;
+create policy "fanta2h foto: togli la tua (o l'admin)" on storage.objects for delete to authenticated
+  using (bucket_id = 'foto' and (name = public.mio_id()::text || '.jpg' or public.sono_admin()));
 
 -- ───────────────────────── Controlli sulla formazione ─────────────────────────
 

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
-  addGiorni, classificaGenerale, classificaSettimana, etichettaSettimana, eventiContati, formazioneDi, iniziali,
+  addGiorni, classificaGenerale, classificaSettimana, etichettaSettimana, eventiContati, formazioneDi,
   primaSettimana, punteggio, rendimenti, settimanaCorrente, type Posto,
 } from '../logic'
-import { Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
+import { Avatar, Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
 import { vibra } from '../feel'
 
 const MEDAGLIE = ['🥇', '🥈', '🥉']
@@ -67,7 +67,7 @@ export default function Classifica() {
                 setAperto(aperto === r.id ? null : r.id)
               }}>
                 <span className={'posizione' + (i < 3 && r.punti > 0 ? ' medaglia' : '')}>{i < 3 && r.punti > 0 ? MEDAGLIE[i] : i + 1}</span>
-                <span className="avatar">{iniziali(r.nome)}</span>
+                <Avatar g={d.giocatori.find((g) => g.id === r.id) ?? r} />
                 <span className="riga-testo">
                   <strong>{io ? `${r.nome} (tu)` : r.nome}</strong>
                   {su !== 0 && (
