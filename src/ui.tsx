@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Api, Dati, Prof } from './types'
+import type { Api, Dati, Giocatore, Prof } from './types'
 import { iniziali } from './logic'
 import { vibra } from './feel'
 
@@ -61,6 +61,12 @@ const P: Record<string, ReactNode> = {
   persona: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5" />,
   esci: <path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10" />,
   matita: <path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />,
+  foto: (
+    <>
+      <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
 }
 
 export function Icona({ n, size = 22, fill = false, className = '' }: { n: keyof typeof P | string; size?: number; fill?: boolean; className?: string }) {
@@ -160,9 +166,24 @@ export function Testa({ sopra, titolo }: { sopra: ReactNode; titolo: ReactNode }
         <h1>{titolo}</h1>
       </div>
       <button className="avatar profilo-btn" onClick={profilo} aria-label="Profilo e lega">
-        {iniziali(d.me.nome)}
+        <FotoOIniziali g={d.me} />
       </button>
     </header>
+  )
+}
+
+/** Contenuto di un avatar: la foto profilo se c'è, se no le iniziali. */
+export function FotoOIniziali({ g }: { g: Pick<Giocatore, 'nome' | 'foto'> }) {
+  const [rotta, setRotta] = useState<string | null>(null)
+  if (g.foto && g.foto !== rotta) return <img src={g.foto} alt="" loading="lazy" decoding="async" onError={() => setRotta(g.foto ?? null)} />
+  return <>{iniziali(g.nome)}</>
+}
+
+export function Avatar({ g, grande = false }: { g: Pick<Giocatore, 'nome' | 'foto'>; grande?: boolean }) {
+  return (
+    <span className={'avatar' + (grande ? ' grande' : '') + (g.foto ? ' con-foto' : '')}>
+      <FotoOIniziali g={g} />
+    </span>
   )
 }
 

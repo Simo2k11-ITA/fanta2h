@@ -1,5 +1,5 @@
 import type { Evento } from '../types'
-import { eValido, quandoFa, sonoAdmin, voti, primoNome } from '../logic'
+import { chiApprova, eValido, quandoFa, sonoPresidente, voti, primoNome } from '../logic'
 import { Icona, Pallino, Punti, useApp } from '../ui'
 import { vibra } from '../feel'
 
@@ -10,8 +10,8 @@ export default function EventoCard({ e, contato }: { e: Evento; contato: boolean
   const autore = d.giocatori.find((g) => g.id === e.autore)
   const { up, down } = voti(e, d.voti)
   const mio = d.voti.find((v) => v.evento_id === e.id && v.giocatore_id === d.me.id)?.valore ?? 0
-  const valido = eValido(e, d.voti, d.lega)
-  const admin = sonoAdmin(d)
+  const valido = eValido(e)
+  const presidente = sonoPresidente(d)
   const sonoAutore = e.autore === d.me.id
   const punti = regola?.punti ?? 0
 
@@ -33,20 +33,25 @@ export default function EventoCard({ e, contato }: { e: Evento; contato: boolean
       </div>
 
       <div className="evento-piede">
-        {stato === 'proposto' && (
+        {stato === 'proposto' && presidente && (
+          // il presidente decide da solo: dei compagni vede solo il parere
+          <span className="etichetta">
+            {up || down ? `Parere: ${up} 👍 · ${down} 👎` : 'Da approvare'}
+          </span>
+        )}
+        {stato === 'proposto' && !presidente && (
           <>
             <button
               className={'voto' + (mio === 1 ? ' scelto su' : '')}
               disabled={sonoAutore}
               onClick={() => {
                 if (mio === 1) vibra.tocco()
-                else if (up + 1 >= d.lega.voti_necessari) vibra.successo() // con questo voto l'evento vale
                 else vibra.scelta()
                 esegui(() => api.vota(e.id, mio === 1 ? 0 : 1))
               }}
-              aria-label="Confermo"
+              aria-label={`D’accordo (parere per ${chiApprova(d)})`}
             >
-              <Icona n="pollice" size={17} fill={mio === 1} /> <span key={up} className="salta">{up}</span>/{d.lega.voti_necessari}
+              <Icona n="pollice" size={17} fill={mio === 1} /> <span key={up} className="salta">{up}</span>
             </button>
             <button
               className={'voto giu' + (mio === -1 ? ' scelto' : '')}
@@ -67,17 +72,17 @@ export default function EventoCard({ e, contato }: { e: Evento; contato: boolean
 
         <span className="spazio" />
 
-        {admin && e.stato !== 'valido' && (
+        {presidente && e.stato !== 'valido' && (
           <button className="mini verde" onClick={() => esegui(() => api.decidi(e.id, 'valido'), 'Evento approvato')} aria-label="Approva">
             <Icona n="check" size={17} />
           </button>
         )}
-        {admin && e.stato !== 'rifiutato' && (
+        {presidente && e.stato !== 'rifiutato' && (
           <button className="mini rossa" onClick={() => esegui(() => api.decidi(e.id, 'rifiutato'), 'Evento rifiutato')} aria-label="Rifiuta">
             <Icona n="chiudi" size={16} />
           </button>
         )}
-        {(admin || (sonoAutore && e.stato === 'proposto')) && (
+        {(presidente || (sonoAutore && e.stato === 'proposto')) && (
           <button
             className="mini"
             aria-label="Elimina"

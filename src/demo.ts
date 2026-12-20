@@ -98,7 +98,7 @@ function iniziale(): Stato {
   }
 
   return {
-    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 14, titolari: 3, voti_necessari: 3 },
+    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 16, titolari: 3, voti_necessari: 3 },
     giocatori, pin: {}, prof, regole, orario, formazioni, eventi, voti, me: null,
   }
 }
@@ -163,6 +163,7 @@ export function creaDemo(): Api {
         lega: s.lega, giocatori: s.giocatori, prof: s.prof, regole: s.regole, orario: s.orario,
         formazioni: s.formazioni.filter((f) => f.giocatore_id === me.id || f.settimana <= o),
         eventi: [...s.eventi].sort((a, b) => b.quando.localeCompare(a.quando)), voti: s.voti, me,
+        pronte: [...new Set(s.formazioni.filter((f) => f.settimana > o).map((f) => f.giocatore_id))],
       })
     },
     ascolta(cb) {
@@ -183,7 +184,9 @@ export function creaDemo(): Api {
     },
     async segnala(prof_id, regola_id, nota) {
       await pausa()
-      s.eventi.push({ id: uid(), prof_id, regola_id, nota, autore: io().id, quando: new Date().toISOString(), stato: 'proposto' })
+      const me = io()
+      const stato = me.ruolo === 'presidente' ? 'valido' : 'proposto'
+      s.eventi.push({ id: uid(), prof_id, regola_id, nota, autore: me.id, quando: new Date().toISOString(), stato })
       salva()
     },
     async vota(evento_id, valore) {
@@ -194,14 +197,28 @@ export function creaDemo(): Api {
       if (valore !== 0) s.voti.push({ evento_id, giocatore_id: me.id, valore })
       salva()
     },
+    async cambiaFoto(foto) {
+      await pausa()
+      const me = io()
+      me.foto = foto ? await new Promise<string>((ok, ko) => {
+        const r = new FileReader()
+        r.onload = () => ok(r.result as string)
+        r.onerror = () => ko(new Error('Non riesco a leggere la foto'))
+        r.readAsDataURL(foto)
+      }) : null
+      salva()
+    },
     async eliminaEvento(id) {
+      const me = io()
+      const e = s.eventi.find((x) => x.id === id)
+      if (me.ruolo !== 'presidente' && !(e?.autore === me.id && e.stato === 'proposto')) throw new Error('Solo il presidente può farlo')
       s.eventi = s.eventi.filter((e) => e.id !== id)
       s.voti = s.voti.filter((v) => v.evento_id !== id)
       salva()
     },
 
     async decidi(evento_id, stato) {
-      admin()
+      if (io().ruolo !== 'presidente') throw new Error('Solo il presidente approva le segnalazioni')
       const e = s.eventi.find((x) => x.id === evento_id)
       if (e) e.stato = stato
       salva()
@@ -232,6 +249,11 @@ export function creaDemo(): Api {
       admin()
       delete s.pin[id]
       s.giocatori = s.giocatori.map((g) => (g.id === id ? { ...g, user_id: null } : g))
+      salva()
+    },
+    async togliFoto(id) {
+      admin()
+      s.giocatori = s.giocatori.map((g) => (g.id === id ? { ...g, foto: null } : g))
       salva()
     },
     async salvaProf(p) {

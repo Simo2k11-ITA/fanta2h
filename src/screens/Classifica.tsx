@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import {
-  addGiorni, classificaGenerale, classificaSettimana, etichettaSettimana, eventiContati, formazioneDi, iniziali,
-  primaSettimana, punteggio, rendimenti, settimanaCorrente, type Posto,
+  addGiorni, classificaGenerale, classificaSettimana, dataBreve, etichettaSettimana, eventiContati, formazioneDi,
+  primaSettimana, punteggio, rendimenti, settimanaCorrente, settimanaProssima, type Posto,
 } from '../logic'
-import { Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
+import { Avatar, Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
 import { vibra } from '../feel'
 
 const MEDAGLIE = ['🥇', '🥈', '🥉']
@@ -67,7 +67,7 @@ export default function Classifica() {
                 setAperto(aperto === r.id ? null : r.id)
               }}>
                 <span className={'posizione' + (i < 3 && r.punti > 0 ? ' medaglia' : '')}>{i < 3 && r.punti > 0 ? MEDAGLIE[i] : i + 1}</span>
-                <span className="avatar">{iniziali(r.nome)}</span>
+                <Avatar g={d.giocatori.find((g) => g.id === r.id) ?? r} />
                 <span className="riga-testo">
                   <strong>{io ? `${r.nome} (tu)` : r.nome}</strong>
                   {su !== 0 && (
@@ -115,7 +115,35 @@ export default function Classifica() {
 function Dettaglio({ giocatore, settimana, contati }: { giocatore: string; settimana: string; contati: ReturnType<typeof eventiContati> }) {
   const { d } = useApp()
   const f = formazioneDi(d, giocatore, settimana)
-  if (!f) return <p className="dettaglio tenue">Nessuna formazione</p>
+  if (!f) {
+    // la squadra salvata in settimana conta (e per gli altri si vede) solo dal lunedì dopo
+    const prossima = settimanaProssima()
+    const mia = giocatore === d.me.id ? formazioneDi(d, giocatore, prossima) : null
+    if (mia)
+      return (
+        <div className="dettaglio">
+          <p className="tenue piccolo">La tua squadra conta da lunedì {dataBreve(prossima)}:</p>
+          {mia.titolari.concat(mia.riserva ?? []).map((id) => {
+            const p = d.prof.find((x) => x.id === id)
+            return (
+              <span key={id} className="chip">
+                <Pallino p={p} size={20} /> {p?.alias}
+                {mia.capitano === id && ' ★'}
+                {mia.riserva === id && ' (R)'}
+              </span>
+            )
+          })}
+        </div>
+      )
+    const pronta = settimana >= settimanaCorrente() && d.pronte.includes(giocatore)
+    return (
+      <p className="dettaglio tenue">
+        {pronta
+          ? `Ha già fatto la squadra: conta e si vede da lunedì ${dataBreve(prossima)}`
+          : 'Nessuna squadra in questa settimana'}
+      </p>
+    )
+  }
   const { righe } = punteggio(f, rendimenti(contati, settimana))
   return (
     <div className="dettaglio">

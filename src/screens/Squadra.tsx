@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tilt, vibra } from '../feel'
 import type { Formazione } from '../types'
-import { dataBreve, formazioneDi, settimanaProssima } from '../logic'
+import { dataBreve, formazioneDi, settimanaCorrente, settimanaProssima } from '../logic'
 import { Icona, Pallino, Testa, Titolo, useApp } from '../ui'
 
 interface Bozza {
@@ -22,6 +22,7 @@ export default function Squadra() {
   const { d, api, esegui, toast } = useApp()
   const prossima = settimanaProssima()
   const salvata = formazioneDi(d, d.me.id, prossima)
+  const inCampo = formazioneDi(d, d.me.id, settimanaCorrente())
 
   const [b, setB] = useState<Bozza>(() => daFormazione(salvata))
   useEffect(() => setB(daFormazione(salvata)), [salvata?.settimana, salvata?.titolari.join(), salvata?.riserva, salvata?.capitano])
@@ -81,7 +82,15 @@ export default function Squadra() {
   return (
     <>
       <Testa sopra={`Vale da lunedì ${dataBreve(prossima)}`} titolo="Squadra" />
-      <p className="tenue piccolo sotto-titolo">Tocca i prof per schierarli. Si blocca domenica alle 23:59.</p>
+      <p className="tenue piccolo sotto-titolo">
+        Tocca i prof per schierarli: al massimo {d.lega.budget} crediti, puoi spenderne anche meno. Si blocca domenica alle 23:59.
+      </p>
+      {!inCampo && (
+        <p className="vetro scheda piccolo avviso-squadra">
+          Questa settimana non hai una squadra in campo: quella che salvi conta da <b>lunedì {dataBreve(prossima)}</b>.
+          Gli altri la vedranno in classifica da quel giorno.
+        </p>
+      )}
 
       <section className="vetro scheda">
         <div className="crediti">
@@ -141,7 +150,7 @@ export default function Squadra() {
             )}
           </div>
         </div>
-        <p className="tenue piccolo">⭐ = capitano, punti doppi · la riserva entra se un titolare fa zero eventi</p>
+        <p className="tenue piccolo">⭐ = capitano, punti doppi · la riserva entra se un titolare fa zero eventi e prende metà punti</p>
 
       </section>
 

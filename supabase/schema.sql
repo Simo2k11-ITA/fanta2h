@@ -10,7 +10,7 @@ create table if not exists lega (
   id int primary key default 1 check (id = 1),
   nome text not null default 'Fanta2H',
   codice text not null default upper(substr(md5(random()::text), 1, 6)),
-  budget int not null default 14 check (budget between 1 and 100),
+  budget int not null default 16 check (budget between 1 and 100),
   titolari int not null default 3 check (titolari between 1 and 8),
   voti_necessari int not null default 3 check (voti_necessari between 1 and 30)
 );
@@ -20,8 +20,11 @@ create table if not exists giocatori (
   nome text not null unique,
   ruolo text not null default 'giocatore' check (ruolo in ('presidente', 'admin', 'giocatore')),
   user_id uuid unique references auth.users on delete set null,
+  foto text,
   creato timestamptz not null default now()
 );
+-- per chi aveva già il database prima della foto profilo
+alter table giocatori add column if not exists foto text;
 
 -- email tecnica usata per il login (nome + PIN): nessuno la legge direttamente
 create table if not exists accessi (
@@ -97,6 +100,12 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from giocatori where user_id = auth.uid() and ruolo in ('presidente', 'admin'))
 $$;
 
+-- il presidente (uno solo, non si cambia dall'app) è l'unico che approva le segnalazioni
+create or replace function sono_presidente() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from giocatori where user_id = auth.uid() and ruolo = 'presidente')
+$$;
+
 create or replace function oggi_roma() returns date
 language sql stable as $$
   select (now() at time zone 'Europe/Rome')::date
@@ -150,6 +159,43 @@ end $$;
 grant execute on function nomi_lega(text), email_accesso(text, uuid) to anon, authenticated;
 grant execute on function reclama(text, uuid), scollega(uuid) to authenticated;
 
+-- ───────────────────────── Foto profilo ─────────────────────────
+
+-- ognuno cambia solo la propria foto: deve essere il file <suo id>.jpg nel bucket "foto"
+create or replace function imposta_foto(p_url text) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := mio_id();
+begin
+  if me is null then raise exception 'Accesso mancante'; end if;
+  if p_url is not null and p_url !~ ('/storage/v1/object/public/foto/' || me::text || '\.jpg(\?v=[0-9]+)?$') then
+    raise exception 'Foto non valida';
+  end if;
+  update giocatori set foto = p_url where id = me;
+end $$;
+
+grant execute on function imposta_foto(text) to authenticated;
+
+-- le foto stanno in Supabase Storage (bucket pubblico, solo JPEG piccoli: l'app le rimpicciolisce)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('foto', 'foto', true, 524288, array['image/jpeg'])
+on conflict (id) do update
+  set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "fanta2h foto: membri leggono" on storage.objects;
+create policy "fanta2h foto: membri leggono" on storage.objects for select to authenticated
+  using (bucket_id = 'foto' and public.mio_id() is not null);
+drop policy if exists "fanta2h foto: carichi la tua" on storage.objects;
+create policy "fanta2h foto: carichi la tua" on storage.objects for insert to authenticated
+  with check (bucket_id = 'foto' and name = public.mio_id()::text || '.jpg');
+drop policy if exists "fanta2h foto: cambi la tua" on storage.objects;
+create policy "fanta2h foto: cambi la tua" on storage.objects for update to authenticated
+  using (bucket_id = 'foto' and name = public.mio_id()::text || '.jpg')
+  with check (bucket_id = 'foto' and name = public.mio_id()::text || '.jpg');
+drop policy if exists "fanta2h foto: togli la tua (o l'admin)" on storage.objects;
+create policy "fanta2h foto: togli la tua (o l'admin)" on storage.objects for delete to authenticated
+  using (bucket_id = 'foto' and (name = public.mio_id()::text || '.jpg' or public.sono_admin()));
+
 -- ───────────────────────── Controlli sulla formazione ─────────────────────────
 
 create or replace function valida_formazione() returns trigger
@@ -172,9 +218,31 @@ begin
   return new;
 end $$;
 
+-- chi ha già fatto la squadra per la prossima settimana: solo il nome, i prof si vedono da lunedì
+create or replace function squadre_pronte() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select distinct giocatore_id from formazioni where settimana > oggi_roma() and mio_id() is not null
+$$;
+
+grant execute on function squadre_pronte() to authenticated;
+
 drop trigger if exists formazione_valida on formazioni;
 create trigger formazione_valida before insert or update on formazioni
 for each row execute function valida_formazione();
+
+-- ───────────────────────── Segnalazioni ─────────────────────────
+
+-- quella del presidente vale subito; quelle degli altri restano proposte finché lui non le approva
+create or replace function stato_segnalazione() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.stato := case when sono_presidente() then 'valido' else 'proposto' end;
+  return new;
+end $$;
+
+drop trigger if exists segnalazione_stato on eventi;
+create trigger segnalazione_stato before insert on eventi
+for each row execute function stato_segnalazione();
 
 -- ───────────────────────── Sicurezza (Row Level Security) ─────────────────────────
 
@@ -226,12 +294,13 @@ drop policy if exists "membri leggono" on eventi;
 create policy "membri leggono" on eventi for select using (mio_id() is not null);
 drop policy if exists "membri segnalano" on eventi;
 create policy "membri segnalano" on eventi for insert
-  with check (autore = mio_id() and stato = 'proposto' and quando <= now() + interval '5 minutes');
+  with check (autore = mio_id() and (stato = 'proposto' or sono_presidente()) and quando <= now() + interval '5 minutes');
 drop policy if exists "admin decide" on eventi;
-create policy "admin decide" on eventi for update using (sono_admin()) with check (sono_admin());
+drop policy if exists "presidente decide" on eventi;
+create policy "presidente decide" on eventi for update using (sono_presidente()) with check (sono_presidente());
 drop policy if exists "togli evento" on eventi;
 create policy "togli evento" on eventi for delete
-  using (sono_admin() or (autore = mio_id() and stato = 'proposto'));
+  using (sono_presidente() or (autore = mio_id() and stato = 'proposto'));
 
 drop policy if exists "membri leggono" on voti;
 create policy "membri leggono" on voti for select using (mio_id() is not null);
@@ -262,3 +331,30 @@ begin
 end $$;
 
 insert into lega (id) values (1) on conflict (id) do nothing;
+
+-- ───────────────────────── Aggiornamenti dei database già online (una volta sola) ─────────────────────────
+
+create table if not exists migrazioni (nome text primary key, fatta timestamptz not null default now());
+alter table migrazioni enable row level security; -- nessuna policy: nessuno la legge dall'app
+revoke all on migrazioni from anon, authenticated;
+
+do $$
+begin
+  -- budget della squadra: da 14 a 16 crediti (se l'admin l'aveva cambiato a mano, resta il suo)
+  if not exists (select 1 from migrazioni where nome = 'budget-16') then
+    update lega set budget = 16 where budget = 14;
+    insert into migrazioni (nome) values ('budget-16');
+  end if;
+
+  -- prima un evento valeva anche con i 👍 dei compagni: quelli che erano già validi così restano validi,
+  -- d'ora in poi approva solo il presidente
+  if not exists (select 1 from migrazioni where nome = 'approva-solo-presidente') then
+    update eventi e set stato = 'valido'
+    where e.stato = 'proposto'
+      and (select count(*) from voti v where v.evento_id = e.id and v.valore = 1)
+          >= (select voti_necessari from lega where id = 1)
+      and (select count(*) from voti v where v.evento_id = e.id and v.valore = 1)
+          > (select count(*) from voti v where v.evento_id = e.id and v.valore = -1);
+    insert into migrazioni (nome) values ('approva-solo-presidente');
+  end if;
+end $$;
