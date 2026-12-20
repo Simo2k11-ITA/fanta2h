@@ -143,7 +143,7 @@ export default function Squadra() {
             )}
           </div>
         </div>
-        <p className="tenue piccolo">⭐ = capitano, punti doppi · la riserva entra se un titolare fa zero eventi</p>
+        <p className="tenue piccolo">⭐ = capitano, punti doppi · la riserva entra se un titolare fa zero eventi e prende metà punti</p>
 
       </section>
 

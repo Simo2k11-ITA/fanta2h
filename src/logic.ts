@@ -185,14 +185,17 @@ export function formazioneDi(d: Dati, giocatore: string, settimana: string): For
 
 export interface Riga {
   prof_id: string
-  punti: number // già moltiplicati per il capitano
+  punti: number // già moltiplicati per il capitano (×2) o dimezzati per la riserva
   base: number
   ruolo: 'titolare' | 'riserva'
   gioca: boolean
   capitano: boolean
 }
 
-/** Punteggio di una formazione: capitano ×2, la riserva entra per il primo titolare a secco. */
+/** Punti della riserva quando entra: la metà, senza decimali (25 → 12, −15 → −7). */
+export const puntiRiserva = (base: number) => Math.trunc(base / 2) || 0
+
+/** Punteggio di una formazione: capitano ×2, la riserva entra per il primo titolare a secco e prende metà punti. */
 export function punteggio(f: Formazione | null, rend: Map<string, Rendimento>) {
   if (!f) return { totale: 0, righe: [] as Riga[] }
   const r = (id: string) => rend.get(id) ?? { punti: 0, n: 0 }
@@ -206,7 +209,7 @@ export function punteggio(f: Formazione | null, rend: Map<string, Rendimento>) {
   })
   if (f.riserva) {
     const base = r(f.riserva).punti
-    righe.push({ prof_id: f.riserva, base, punti: fuori ? base : 0, ruolo: 'riserva', gioca: !!fuori, capitano: false })
+    righe.push({ prof_id: f.riserva, base, punti: fuori ? puntiRiserva(base) : 0, ruolo: 'riserva', gioca: !!fuori, capitano: false })
   }
   return { totale: righe.reduce((s, x) => s + x.punti, 0), righe }
 }
