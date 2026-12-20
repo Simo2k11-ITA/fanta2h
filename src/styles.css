@@ -1538,17 +1538,94 @@ button.riga:active:not(:disabled) {
   font-variant-numeric: tabular-nums;
 }
 
-.dettaglio {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 16px 14px 54px;
-  font-size: 14px;
+/* riga aperta: il nome e la sua squadra diventano un riquadro unico, staccato dal resto della lista */
+.classifica-voce {
+  transition: margin 0.25s ease;
 }
 
-.dettaglio > p {
-  width: 100%;
+.classifica-voce.aperta {
+  margin: 8px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accento) 9%, var(--vetro-forte));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accento) 22%, transparent), 0 6px 20px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.classifica-voce.aperta > .riga {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.classifica-voce.aperta > .classifica-riga.io {
+  background: none;
+}
+
+/* niente righe di separazione attaccate al riquadro aperto */
+.lista > .classifica-voce.aperta > .riga::before,
+.lista > .classifica-voce.aperta + div > .riga::before {
+  display: none;
+}
+
+.dettaglio {
+  padding: 4px 14px 14px;
+  font-size: 14px;
+  animation: apri-dettaglio 0.25s ease;
+}
+
+@keyframes apri-dettaglio {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.dettaglio-titolo {
+  margin: 0 4px 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--linea);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t2);
+}
+
+.dettaglio-lista {
+  list-style: none;
   margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dettaglio-lista li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: var(--vetro);
+}
+
+.dettaglio-lista li.spento {
+  opacity: 0.5;
+}
+
+.dettaglio-lista .riga-testo strong {
+  font-size: 15px;
+}
+
+.dettaglio-lista .riga-testo small {
+  font-size: 12px;
+}
+
+.dettaglio-vuoto {
+  margin: 0;
+  padding: 10px 4px 2px;
+  border-top: 1px solid var(--linea);
+  color: var(--t2);
+  line-height: 1.4;
 }
 
 .avviso-squadra {

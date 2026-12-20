@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
   addGiorni, classificaGenerale, classificaSettimana, dataBreve, etichettaSettimana, eventiContati, formazioneDi,
-  primaSettimana, punteggio, rendimenti, settimanaCorrente, settimanaProssima, type Posto,
+  primaSettimana, primoNome, punteggio, rendimenti, settimanaCorrente, settimanaProssima, type Posto,
 } from '../logic'
 import { Avatar, Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
 import { vibra } from '../feel'
@@ -61,8 +61,8 @@ export default function Classifica() {
           const su = vista === 'generale' && r.prima ? r.prima - (i + 1) : 0
           const fSett = vista === 'settimana' ? sett : corrente
           return (
-            <div key={r.id}>
-              <button className={'riga classifica-riga' + (io ? ' io' : '')} onClick={() => {
+            <div key={r.id} className={'classifica-voce' + (aperto === r.id ? ' aperta' : '')}>
+              <button className={'riga classifica-riga' + (io ? ' io' : '')} aria-expanded={aperto === r.id} onClick={() => {
                 vibra.tocco()
                 setAperto(aperto === r.id ? null : r.id)
               }}>
@@ -112,8 +112,18 @@ export default function Classifica() {
   )
 }
 
+interface VoceSquadra {
+  id: string
+  ruolo: string
+  punti?: number
+  fuori?: boolean
+}
+
+/** La squadra di un giocatore, aperta sotto il suo nome in classifica: un prof per riga. */
 function Dettaglio({ giocatore, settimana, contati }: { giocatore: string; settimana: string; contati: ReturnType<typeof eventiContati> }) {
   const { d } = useApp()
+  const g = d.giocatori.find((x) => x.id === giocatore)
+  const di = giocatore === d.me.id ? 'La tua squadra' : `La squadra di ${g ? primoNome(g.nome) : '—'}`
   const f = formazioneDi(d, giocatore, settimana)
   if (!f) {
     // la squadra salvata in settimana conta (e per gli altri si vede) solo dal lunedì dopo
@@ -121,42 +131,67 @@ function Dettaglio({ giocatore, settimana, contati }: { giocatore: string; setti
     const mia = giocatore === d.me.id ? formazioneDi(d, giocatore, prossima) : null
     if (mia)
       return (
-        <div className="dettaglio">
-          <p className="tenue piccolo">La tua squadra conta da lunedì {dataBreve(prossima)}:</p>
-          {mia.titolari.concat(mia.riserva ?? []).map((id) => {
-            const p = d.prof.find((x) => x.id === id)
-            return (
-              <span key={id} className="chip">
-                <Pallino p={p} size={20} /> {p?.alias}
-                {mia.capitano === id && ' ★'}
-                {mia.riserva === id && ' (R)'}
-              </span>
-            )
-          })}
-        </div>
+        <ListaSquadra
+          titolo={`${di} · conta da lunedì ${dataBreve(prossima)}`}
+          voci={mia.titolari
+            .map((id): VoceSquadra => ({ id, ruolo: id === mia.capitano ? 'Capitano ★' : 'Titolare' }))
+            .concat(mia.riserva ? [{ id: mia.riserva, ruolo: 'Riserva' }] : [])}
+        />
       )
     const pronta = settimana >= settimanaCorrente() && d.pronte.includes(giocatore)
     return (
-      <p className="dettaglio tenue">
-        {pronta
-          ? `Ha già fatto la squadra: conta e si vede da lunedì ${dataBreve(prossima)}`
-          : 'Nessuna squadra in questa settimana'}
-      </p>
+      <div className="dettaglio">
+        <p className="dettaglio-vuoto">
+          {pronta
+            ? `Ha già fatto la squadra: conta e si vede da lunedì ${dataBreve(prossima)}`
+            : 'Nessuna squadra in questa settimana'}
+        </p>
+      </div>
     )
   }
   const { righe } = punteggio(f, rendimenti(contati, settimana))
   return (
+    <ListaSquadra
+      titolo={di}
+      voci={righe.map((r) => ({
+        id: r.prof_id,
+        punti: r.punti,
+        fuori: !r.gioca,
+        ruolo:
+          r.ruolo === 'riserva'
+            ? r.gioca
+              ? 'Riserva · entrata, metà punti'
+              : 'Riserva · non entrata'
+            : !r.gioca
+              ? 'Titolare · a secco, entra la riserva'
+              : r.capitano
+                ? 'Capitano ★ · punti doppi'
+                : 'Titolare',
+      }))}
+    />
+  )
+}
+
+function ListaSquadra({ titolo, voci }: { titolo: string; voci: VoceSquadra[] }) {
+  const { d } = useApp()
+  return (
     <div className="dettaglio">
-      {righe.map((r) => {
-        const p = d.prof.find((x) => x.id === r.prof_id)
-        return (
-          <span key={r.prof_id} className={'chip' + (r.gioca ? '' : ' spento')}>
-            <Pallino p={p} size={20} /> {p?.alias}
-            {r.capitano && ' ★'}
-            {r.ruolo === 'riserva' && ' (R)'} <b>{r.punti}</b>
-          </span>
-        )
-      })}
+      <p className="dettaglio-titolo">{titolo}</p>
+      <ul className="dettaglio-lista">
+        {voci.map((v) => {
+          const p = d.prof.find((x) => x.id === v.id)
+          return (
+            <li key={v.id} className={v.fuori ? 'spento' : ''}>
+              <Pallino p={p} size={32} />
+              <span className="riga-testo">
+                <strong>{p?.alias ?? '—'}</strong>
+                <small>{v.ruolo}</small>
+              </span>
+              {v.punti !== undefined && <Punti n={v.punti} />}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
