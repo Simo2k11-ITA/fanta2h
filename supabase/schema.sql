@@ -218,6 +218,14 @@ begin
   return new;
 end $$;
 
+-- chi ha già fatto la squadra per la prossima settimana: solo il nome, i prof si vedono da lunedì
+create or replace function squadre_pronte() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select distinct giocatore_id from formazioni where settimana > oggi_roma() and mio_id() is not null
+$$;
+
+grant execute on function squadre_pronte() to authenticated;
+
 drop trigger if exists formazione_valida on formazioni;
 create trigger formazione_valida before insert or update on formazioni
 for each row execute function valida_formazione();

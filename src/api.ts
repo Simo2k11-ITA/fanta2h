@@ -101,7 +101,7 @@ function creaSupabase(url: string, key: string): Api {
 
     async carica() {
       const u = await utente()
-      const [lega, giocatori, prof, regole, orario, formazioni, eventi, voti] = await Promise.all([
+      const [lega, giocatori, prof, regole, orario, formazioni, eventi, voti, pronte] = await Promise.all([
         sb.from('lega').select('nome,codice,budget,titolari,voti_necessari').eq('id', 1).single(),
         caricaGiocatori(),
         sb.from('prof').select('*').order('ordine').order('alias'),
@@ -110,6 +110,7 @@ function creaSupabase(url: string, key: string): Api {
         sb.from('formazioni').select('giocatore_id,settimana,titolari,riserva,capitano'),
         sb.from('eventi').select('*').order('quando', { ascending: false }).limit(3000),
         sb.from('voti').select('*'),
+        sb.rpc('squadre_pronte'), // se il database non è aggiornato dà errore: pazienza, lista vuota
       ])
       for (const r of [lega, giocatori, prof, regole, orario, formazioni, eventi, voti]) check(r)
       const gs = giocatori.data as Giocatore[]
@@ -126,6 +127,7 @@ function creaSupabase(url: string, key: string): Api {
         eventi: eventi.data as Evento[],
         voti: voti.data as Voto[],
         me,
+        pronte: pronte.error ? [] : ((pronte.data ?? []) as string[]),
       } satisfies Dati
     },
 

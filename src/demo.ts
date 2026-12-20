@@ -163,6 +163,7 @@ export function creaDemo(): Api {
         lega: s.lega, giocatori: s.giocatori, prof: s.prof, regole: s.regole, orario: s.orario,
         formazioni: s.formazioni.filter((f) => f.giocatore_id === me.id || f.settimana <= o),
         eventi: [...s.eventi].sort((a, b) => b.quando.localeCompare(a.quando)), voti: s.voti, me,
+        pronte: [...new Set(s.formazioni.filter((f) => f.settimana > o).map((f) => f.giocatore_id))],
       })
     },
     ascolta(cb) {

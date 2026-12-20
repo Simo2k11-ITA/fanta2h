@@ -79,6 +79,8 @@ export interface Dati {
   eventi: Evento[]
   voti: Voto[]
   me: Giocatore
+  /** Chi ha già fatto la squadra per la prossima settimana (i prof degli altri si vedono da lunedì). */
+  pronte: string[]
 }
 
 export interface NomeLega {
