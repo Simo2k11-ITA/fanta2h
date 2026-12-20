@@ -98,7 +98,7 @@ function iniziale(): Stato {
   }
 
   return {
-    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 14, titolari: 3, voti_necessari: 3 },
+    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 16, titolari: 3, voti_necessari: 3 },
     giocatori, pin: {}, prof, regole, orario, formazioni, eventi, voti, me: null,
   }
 }
@@ -183,7 +183,9 @@ export function creaDemo(): Api {
     },
     async segnala(prof_id, regola_id, nota) {
       await pausa()
-      s.eventi.push({ id: uid(), prof_id, regola_id, nota, autore: io().id, quando: new Date().toISOString(), stato: 'proposto' })
+      const me = io()
+      const stato = me.ruolo === 'presidente' ? 'valido' : 'proposto'
+      s.eventi.push({ id: uid(), prof_id, regola_id, nota, autore: me.id, quando: new Date().toISOString(), stato })
       salva()
     },
     async vota(evento_id, valore) {
@@ -206,13 +208,16 @@ export function creaDemo(): Api {
       salva()
     },
     async eliminaEvento(id) {
+      const me = io()
+      const e = s.eventi.find((x) => x.id === id)
+      if (me.ruolo !== 'presidente' && !(e?.autore === me.id && e.stato === 'proposto')) throw new Error('Solo il presidente può farlo')
       s.eventi = s.eventi.filter((e) => e.id !== id)
       s.voti = s.voti.filter((v) => v.evento_id !== id)
       salva()
     },
 
     async decidi(evento_id, stato) {
-      admin()
+      if (io().ruolo !== 'presidente') throw new Error('Solo il presidente approva le segnalazioni')
       const e = s.eventi.find((x) => x.id === evento_id)
       if (e) e.stato = stato
       salva()

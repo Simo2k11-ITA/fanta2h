@@ -81,7 +81,9 @@ export default function Squadra() {
   return (
     <>
       <Testa sopra={`Vale da lunedì ${dataBreve(prossima)}`} titolo="Squadra" />
-      <p className="tenue piccolo sotto-titolo">Tocca i prof per schierarli. Si blocca domenica alle 23:59.</p>
+      <p className="tenue piccolo sotto-titolo">
+        Tocca i prof per schierarli: al massimo {d.lega.budget} crediti, puoi spenderne anche meno. Si blocca domenica alle 23:59.
+      </p>
 
       <section className="vetro scheda">
         <div className="crediti">

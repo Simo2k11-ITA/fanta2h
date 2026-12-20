@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import {
-  GIORNI, ORE, classificaGenerale, classificaSettimana, dataBreve, eValido, eventiContati, inClasse,
-  primoNome, profDelGiorno, roma, settimanaCorrente,
+  GIORNI, ORE, chiApprova, classificaGenerale, classificaSettimana, dataBreve, eventiContati, inClasse,
+  primoNome, sonoPresidente, profDelGiorno, roma, settimanaCorrente,
 } from '../logic'
 import { Icona, Pallino, Testa, Titolo, Vuoto, useApp } from '../ui'
 import EventoCard from './Evento'
@@ -26,7 +26,7 @@ export default function Oggi() {
   const adesso = inClasse(d)
   const oggiProf = r.wd <= 6 ? [...profDelGiorno(d, r.wd)].map((id) => d.prof.find((p) => p.id === id)).filter(Boolean) : []
 
-  const daConfermare = d.eventi.filter((e) => e.stato === 'proposto' && !eValido(e, d.voti, d.lega))
+  const daConfermare = d.eventi.filter((e) => e.stato === 'proposto')
   const altri = d.eventi.filter((e) => !daConfermare.includes(e))
 
   return (
@@ -109,9 +109,11 @@ export default function Oggi() {
 
       {daConfermare.length > 0 && (
         <>
-          <Titolo>Da confermare · {daConfermare.length}</Titolo>
+          <Titolo>Da approvare · {daConfermare.length}</Titolo>
           <p className="tenue piccolo sotto-titolo">
-            Vale con {d.lega.voti_necessari} 👍 (più dei 👎) o con l’ok dell’admin.
+            {sonoPresidente(d)
+              ? 'Tocca ✓ per farlo valere o ✕ per rifiutarlo. 👍/👎 è il parere dei compagni.'
+              : `Vale solo quando lo approva ${chiApprova(d)}. Con 👍/👎 gli dai il tuo parere.`}
           </p>
           {daConfermare.map((e) => (
             <EventoCard key={e.id} e={e} contato={false} />

@@ -2,10 +2,10 @@
 
 Il fantaprof di classe, fatto per iPhone: si apre dal link, si aggiunge alla schermata Home e sembra un'app.
 
-- **Oggi**: i tuoi punti, chi è in classe adesso, gli eventi da confermare.
-- **Squadra**: tocchi i prof, scegli il capitano ⭐, salvi.
+- **Oggi**: i tuoi punti, chi è in classe adesso, gli eventi da approvare.
+- **Squadra**: tocchi i prof (al massimo 16 crediti, anche meno), scegli il capitano ⭐, salvi.
 - **Classifica**: settimana e generale.
-- **＋**: segnali un evento in tre tocchi (prof → cosa è successo → invia).
+- **＋**: segnali un evento in tre tocchi (prof → cosa è successo → invia). Le segnalazioni del **presidente** valgono subito; quelle degli altri valgono solo quando le approva il presidente (👍/👎 dei compagni sono solo un parere).
 - Il **profilo** (in alto a destra): ognuno mette la sua **foto profilo** (tocca l'avatar); all'admin serve anche per invitare e per gestire regole, prof e giocatori (e togliere una foto non adatta).
 
 Ogni compagno entra con **nome + PIN di 4 cifre** scelto al primo accesso. L'admin crea l'elenco dei nomi e può resettare un PIN dimenticato.
@@ -25,7 +25,7 @@ Ogni compagno entra con **nome + PIN di 4 cifre** scelto al primo accesso. L'adm
 
 ### Aggiornare un database già online
 
-Se il database esisteva prima di una novità (es. la foto profilo), riesegui `supabase/schema.sql` nello SQL Editor: si può rieseguire senza perdere dati. Crea la colonna `foto` e lo spazio *foto* in Storage. Finché non lo fai l'app funziona lo stesso, solo senza foto.
+Se il database esisteva prima di una novità (es. la foto profilo, il budget a 16, l'approvazione solo del presidente), riesegui `supabase/schema.sql` nello SQL Editor: si può rieseguire senza perdere dati. Crea la colonna `foto` e lo spazio *foto* in Storage. Finché non lo fai l'app funziona lo stesso, solo senza foto.
 
 ## Sull'iPhone
 

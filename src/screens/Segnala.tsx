@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FREQUENZE, giaSegnalato, inClasse } from '../logic'
+import { FREQUENZE, chiApprova, giaSegnalato, inClasse, sonoPresidente } from '../logic'
 import { Icona, Pallino, Punti, Segmented, Sheet, useApp } from '../ui'
 import { vibra } from '../feel'
 
@@ -27,13 +27,19 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
 
   const regola = d.regole.find((r) => r.id === regolaId)
   const p = d.prof.find((x) => x.id === profId)
+  const presidente = sonoPresidente(d)
 
   async function scegli(id: string) {
     if (!profId) return toast('Prima scegli il prof')
     const gia = giaSegnalato(d, profId, id)
     if (gia) {
-      if (gia.autore === d.me.id) return toast('L’hai già segnalato tu')
-      const ok = await esegui(() => api.vota(gia.id, 1), 'Era già segnalato: hai confermato 👍')
+      if (gia.stato === 'valido') return toast('Già segnalato e approvato')
+      // il presidente approva quello già proposto; gli altri ci aggiungono il loro 👍
+      const ok = presidente
+        ? await esegui(() => api.decidi(gia.id, 'valido'), 'Era già segnalato: approvato ✓')
+        : gia.autore === d.me.id
+          ? (toast('L’hai già segnalato tu'), false)
+          : await esegui(() => api.vota(gia.id, 1), 'Era già segnalato: hai aggiunto il tuo 👍')
       if (ok) onClose()
       return
     }
@@ -45,7 +51,10 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
     if (!profId || !regolaId) return
     setInvio(true)
     const da = document.querySelector('.riepilogo')?.getBoundingClientRect()
-    const ok = await esegui(() => api.segnala(profId, regolaId, nota.trim()), 'Segnalato! Ora servono le conferme')
+    const ok = await esegui(
+      () => api.segnala(profId, regolaId, nota.trim()),
+      presidente ? 'Segnalato: vale subito ✓' : `Segnalato! Ora deve approvarlo ${chiApprova(d)}`,
+    )
     setInvio(false)
     if (ok) {
       if (da && regola && p) vola(da, p.colore, regola.punti)
@@ -132,7 +141,13 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
                   <span className="riga-testo">
                     <strong>{r.nome}</strong>
                     <small>
-                      {gia ? 'Già segnalato: tocca per confermare' : r.descrizione || FREQUENZE.find((f) => f.v === r.frequenza)?.label}
+                      {gia
+                        ? gia.stato === 'valido'
+                          ? 'Già segnalato e approvato'
+                          : presidente
+                            ? 'Già segnalato: tocca per approvarlo'
+                            : 'Già segnalato: tocca per dare il tuo 👍'
+                        : r.descrizione || FREQUENZE.find((f) => f.v === r.frequenza)?.label}
                     </small>
                   </span>
                   <Punti n={r.punti} />

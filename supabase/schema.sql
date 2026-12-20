@@ -10,7 +10,7 @@ create table if not exists lega (
   id int primary key default 1 check (id = 1),
   nome text not null default 'Fanta2H',
   codice text not null default upper(substr(md5(random()::text), 1, 6)),
-  budget int not null default 14 check (budget between 1 and 100),
+  budget int not null default 16 check (budget between 1 and 100),
   titolari int not null default 3 check (titolari between 1 and 8),
   voti_necessari int not null default 3 check (voti_necessari between 1 and 30)
 );
@@ -98,6 +98,12 @@ $$;
 create or replace function sono_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from giocatori where user_id = auth.uid() and ruolo in ('presidente', 'admin'))
+$$;
+
+-- il presidente (uno solo, non si cambia dall'app) è l'unico che approva le segnalazioni
+create or replace function sono_presidente() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from giocatori where user_id = auth.uid() and ruolo = 'presidente')
 $$;
 
 create or replace function oggi_roma() returns date
@@ -216,6 +222,20 @@ drop trigger if exists formazione_valida on formazioni;
 create trigger formazione_valida before insert or update on formazioni
 for each row execute function valida_formazione();
 
+-- ───────────────────────── Segnalazioni ─────────────────────────
+
+-- quella del presidente vale subito; quelle degli altri restano proposte finché lui non le approva
+create or replace function stato_segnalazione() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.stato := case when sono_presidente() then 'valido' else 'proposto' end;
+  return new;
+end $$;
+
+drop trigger if exists segnalazione_stato on eventi;
+create trigger segnalazione_stato before insert on eventi
+for each row execute function stato_segnalazione();
+
 -- ───────────────────────── Sicurezza (Row Level Security) ─────────────────────────
 
 alter table lega enable row level security;
@@ -266,12 +286,13 @@ drop policy if exists "membri leggono" on eventi;
 create policy "membri leggono" on eventi for select using (mio_id() is not null);
 drop policy if exists "membri segnalano" on eventi;
 create policy "membri segnalano" on eventi for insert
-  with check (autore = mio_id() and stato = 'proposto' and quando <= now() + interval '5 minutes');
+  with check (autore = mio_id() and (stato = 'proposto' or sono_presidente()) and quando <= now() + interval '5 minutes');
 drop policy if exists "admin decide" on eventi;
-create policy "admin decide" on eventi for update using (sono_admin()) with check (sono_admin());
+drop policy if exists "presidente decide" on eventi;
+create policy "presidente decide" on eventi for update using (sono_presidente()) with check (sono_presidente());
 drop policy if exists "togli evento" on eventi;
 create policy "togli evento" on eventi for delete
-  using (sono_admin() or (autore = mio_id() and stato = 'proposto'));
+  using (sono_presidente() or (autore = mio_id() and stato = 'proposto'));
 
 drop policy if exists "membri leggono" on voti;
 create policy "membri leggono" on voti for select using (mio_id() is not null);
@@ -302,3 +323,30 @@ begin
 end $$;
 
 insert into lega (id) values (1) on conflict (id) do nothing;
+
+-- ───────────────────────── Aggiornamenti dei database già online (una volta sola) ─────────────────────────
+
+create table if not exists migrazioni (nome text primary key, fatta timestamptz not null default now());
+alter table migrazioni enable row level security; -- nessuna policy: nessuno la legge dall'app
+revoke all on migrazioni from anon, authenticated;
+
+do $$
+begin
+  -- budget della squadra: da 14 a 16 crediti (se l'admin l'aveva cambiato a mano, resta il suo)
+  if not exists (select 1 from migrazioni where nome = 'budget-16') then
+    update lega set budget = 16 where budget = 14;
+    insert into migrazioni (nome) values ('budget-16');
+  end if;
+
+  -- prima un evento valeva anche con i 👍 dei compagni: quelli che erano già validi così restano validi,
+  -- d'ora in poi approva solo il presidente
+  if not exists (select 1 from migrazioni where nome = 'approva-solo-presidente') then
+    update eventi e set stato = 'valido'
+    where e.stato = 'proposto'
+      and (select count(*) from voti v where v.evento_id = e.id and v.valore = 1)
+          >= (select voti_necessari from lega where id = 1)
+      and (select count(*) from voti v where v.evento_id = e.id and v.valore = 1)
+          > (select count(*) from voti v where v.evento_id = e.id and v.valore = -1);
+    insert into migrazioni (nome) values ('approva-solo-presidente');
+  end if;
+end $$;

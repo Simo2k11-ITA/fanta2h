@@ -1,4 +1,4 @@
-import type { Dati, Evento, Formazione, Frequenza, Lega, Prof, Voto } from './types'
+import type { Dati, Evento, Formazione, Frequenza, Prof, Voto } from './types'
 
 // ───────── Tempo (sempre ora di Roma) ─────────
 
@@ -109,11 +109,9 @@ export function voti(e: Evento, tutti: Voto[]) {
   return { up, down }
 }
 
-export function eValido(e: Evento, tutti: Voto[], lega: Lega): boolean {
-  if (e.stato === 'valido') return true
-  if (e.stato === 'rifiutato') return false
-  const { up, down } = voti(e, tutti)
-  return up >= lega.voti_necessari && up > down
+/** Un evento vale solo se l'ha approvato il presidente (le sue segnalazioni valgono subito). */
+export function eValido(e: Evento): boolean {
+  return e.stato === 'valido'
 }
 
 /** Chiave del "periodo" in cui una regola può valere una sola volta per prof. */
@@ -143,7 +141,7 @@ export function eventiContati(d: Dati): Contato[] {
   const visti = new Set<string>()
   const out: Contato[] = []
   const validi = d.eventi
-    .filter((e) => eValido(e, d.voti, d.lega))
+    .filter(eValido)
     .sort((a, b) => a.quando.localeCompare(b.quando))
   for (const e of validi) {
     const r = regole.get(e.regola_id)
@@ -276,6 +274,13 @@ export function giaSegnalato(d: Dati, prof_id: string, regola_id: string, quando
 }
 
 export const sonoAdmin = (d: Dati) => d.me.ruolo === 'presidente' || d.me.ruolo === 'admin'
+/** Il presidente è l'unico che approva le segnalazioni. */
+export const sonoPresidente = (d: Dati) => d.me.ruolo === 'presidente'
+/** Nome di chi approva, da mostrare nei testi. */
+export function chiApprova(d: Dati): string {
+  const p = d.giocatori.find((g) => g.ruolo === 'presidente')
+  return p ? primoNome(p.nome) : 'il presidente'
+}
 
 export const FREQUENZE: { v: Frequenza; label: string; breve: string }[] = [
   { v: 'lezione', label: '1 volta a lezione', breve: 'a lezione' },

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
-import { FREQUENZE, segno, sonoAdmin } from '../logic'
+import { FREQUENZE, chiApprova, segno, sonoAdmin } from '../logic'
 import { Avatar, Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
 import { chiediGiro, fermaGiro, tre, vibra } from '../feel'
 import { STILI, applicaStile, stileAttuale } from '../stile'
@@ -35,13 +35,13 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
         <p className="sopratitolo">Come si gioca</p>
         <ul>
           <li>
-            Ogni settimana schieri <b>{d.lega.titolari} titolari + 1 riserva</b> con <b>{d.lega.budget} crediti</b>.
+            Ogni settimana schieri <b>{d.lega.titolari} titolari + 1 riserva</b> spendendo <b>al massimo {d.lega.budget} crediti</b> (anche meno).
           </li>
           <li>
             Il <b>capitano</b> ⭐ fa punti doppi. La riserva entra se un titolare fa zero eventi.
           </li>
           <li>
-            Un evento vale con <b>{d.lega.voti_necessari} 👍</b> dei compagni (più dei 👎) o con l’ok dell’admin.
+            Le segnalazioni di <b>{chiApprova(d)}</b> valgono subito; quelle degli altri valgono solo quando le approva lui. Con 👍/👎 gli dai il tuo parere.
           </li>
           <li>La formazione si blocca la domenica alle 23:59.</li>
         </ul>
@@ -364,7 +364,7 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
           >
             <span className="riga-testo">
               <strong>{g.ruolo === 'admin' ? 'Togli admin' : 'Rendi admin'}</strong>
-              <small>Gli admin approvano eventi e modificano regole e prof</small>
+              <small>Gli admin modificano regole, prof e giocatori</small>
             </span>
           </button>
         )}
@@ -551,7 +551,7 @@ function EditLega({ onClose }: { onClose: () => void }) {
   const [x, setX] = useState(d.lega)
   const salva = async () =>
     (await esegui(
-      () => api.salvaLega({ nome: x.nome.trim() || 'Fanta2H', budget: x.budget, titolari: x.titolari, voti_necessari: x.voti_necessari }),
+      () => api.salvaLega({ nome: x.nome.trim() || 'Fanta2H', budget: x.budget, titolari: x.titolari }),
       'Impostazioni salvate',
     )) && onClose()
   return (
@@ -570,7 +570,7 @@ function EditLega({ onClose }: { onClose: () => void }) {
         <div className="riga">
           <span className="riga-testo">
             <strong>Crediti</strong>
-            <small>Budget per la formazione</small>
+            <small>Massimo per la formazione (si può spendere meno)</small>
           </span>
           <Stepper value={x.budget} onChange={(n) => setX({ ...x, budget: n })} min={1} max={100} />
         </div>
@@ -580,13 +580,6 @@ function EditLega({ onClose }: { onClose: () => void }) {
             <small>Più 1 riserva</small>
           </span>
           <Stepper value={x.titolari} onChange={(n) => setX({ ...x, titolari: n })} min={1} max={8} />
-        </div>
-        <div className="riga">
-          <span className="riga-testo">
-            <strong>Conferme 👍</strong>
-            <small>Per far valere un evento</small>
-          </span>
-          <Stepper value={x.voti_necessari} onChange={(n) => setX({ ...x, voti_necessari: n })} min={1} max={30} />
         </div>
       </div>
       <p className="tenue piccolo">
