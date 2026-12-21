@@ -1,7 +1,7 @@
 // Modalità demo: tutto nel browser (localStorage), con dati INVENTATI.
 // Serve solo per provare l'app in locale quando il database non è configurato.
 import type { Api, Dati, Evento, Formazione, Giocatore, Lega, Prof, Regola, Slot, Voto } from './types'
-import { addGiorni, lunedi, oggi, roma, settimanaCorrente, settimanaProssima } from './logic'
+import { addGiorni, confermato, eventoDelGiorno, inizioLezione, lunedi, oggi, oreDelProf, roma, settimanaCorrente, settimanaProssima } from './logic'
 
 const CHIAVE = 'fanta2h-demo'
 export const CODICE_DEMO = 'DEMO42'
@@ -98,7 +98,7 @@ function iniziale(): Stato {
   }
 
   return {
-    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 16, titolari: 3, voti_necessari: 3 },
+    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 16, titolari: 3, voti_necessari: 3, approva_da_soli: true },
     giocatori, pin: {}, prof, regole, orario, formazioni, eventi, voti, me: null,
   }
 }
@@ -108,6 +108,7 @@ export function creaDemo(): Api {
   try {
     s = JSON.parse(localStorage.getItem(CHIAVE) ?? '') as Stato
     if (!s?.lega) throw 0
+    s.lega.approva_da_soli ??= true
   } catch {
     s = iniziale()
   }
@@ -125,6 +126,10 @@ export function creaDemo(): Api {
   }
   const admin = () => {
     if (!['presidente', 'admin'].includes(io().ruolo)) throw new Error('Solo l’admin può farlo')
+  }
+  const confermaAutomatica = (evento_id: string) => {
+    const e = s.eventi.find((x) => x.id === evento_id)
+    if (e?.stato === 'proposto' && confermato(e, s.voti, s.lega)) e.stato = 'valido'
   }
   const codiceOk = (c: string) => c.trim().toUpperCase() === s.lega.codice
 
@@ -196,6 +201,26 @@ export function creaDemo(): Api {
       if (e?.autore === me.id) throw new Error('Non puoi votare un evento tuo')
       s.voti = s.voti.filter((v) => !(v.evento_id === evento_id && v.giocatore_id === me.id))
       if (valore !== 0) s.voti.push({ evento_id, giocatore_id: me.id, valore })
+      confermaAutomatica(evento_id)
+      salva()
+    },
+    async riepilogo(giorno, voci) {
+      await pausa()
+      const me = io()
+      const presidente = me.ruolo === 'presidente'
+      for (const v of voci) {
+        const e = eventoDelGiorno(s, giorno, v.prof, v.regola)
+        if (!e) {
+          const quando = inizioLezione(giorno, oreDelProf(s, giorno, v.prof)[0]).toISOString()
+          s.eventi.push({ id: uid(), prof_id: v.prof, regola_id: v.regola, nota: '', autore: me.id, quando, stato: presidente ? 'valido' : 'proposto' })
+        } else if (e.stato === 'valido') continue
+        else if (presidente) e.stato = 'valido'
+        else if (e.stato === 'proposto' && e.autore !== me.id) {
+          s.voti = s.voti.filter((x) => !(x.evento_id === e.id && x.giocatore_id === me.id))
+          s.voti.push({ evento_id: e.id, giocatore_id: me.id, valore: 1 })
+          confermaAutomatica(e.id)
+        }
+      }
       salva()
     },
     async cambiaFoto(foto) {

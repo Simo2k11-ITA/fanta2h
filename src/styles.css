@@ -2802,3 +2802,84 @@ html[data-stile='mare'] body::before {
     display: none;
   }
 }
+
+/* ───────── Riepilogo di fine giornata ───────── */
+
+.invito-riepilogo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.riepilogo-passi {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 16px;
+}
+
+.riepilogo-passi span {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--riempi);
+  transition: background 0.25s;
+}
+
+.riepilogo-passi .fatto {
+  background: var(--accento-testo, var(--accento));
+}
+
+.riepilogo-prof {
+  animation: appare 0.25s ease-out;
+  touch-action: pan-y;
+}
+
+.riepilogo-chi {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.riepilogo-chi strong {
+  font-size: 21px;
+}
+
+.spunta {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid var(--t3);
+  color: transparent;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+[aria-checked='true'] > .spunta {
+  color: #fff;
+  background: var(--verde);
+  border-color: var(--verde);
+}
+
+.riepilogo-piede {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.riepilogo-piede .bottone:only-child {
+  grid-column: 1 / -1;
+}
+
+/* resta sopra la lista mentre scorre: non può essere trasparente */
+.riepilogo-piede .bottone:not(.pieno) {
+  background: var(--vetro-forte);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}

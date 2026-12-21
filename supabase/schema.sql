@@ -14,9 +14,12 @@ create table if not exists lega (
   titolari int not null default 3 check (titolari between 1 and 8),
   voti_necessari int not null default 3 check (voti_necessari between 1 and 30),
   -- giornata di mercato: quel giorno si cambia anche la squadra della settimana in corso
-  mercato date
+  mercato date,
+  -- una segnalazione vale da sola quando la confermano in voti_necessari (chi l'ha fatta + i 👍) e nessuno mette 👎
+  approva_da_soli boolean not null default true
 );
 alter table lega add column if not exists mercato date;
+alter table lega add column if not exists approva_da_soli boolean not null default true;
 
 create table if not exists giocatori (
   id uuid primary key default gen_random_uuid(),
@@ -106,7 +109,7 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from giocatori where user_id = auth.uid() and ruolo in ('presidente', 'admin'))
 $$;
 
--- il presidente (uno solo, non si cambia dall'app) è l'unico che approva le segnalazioni
+-- il presidente (uno solo, non si cambia dall'app) approva e rifiuta le segnalazioni
 create or replace function sono_presidente() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from giocatori where user_id = auth.uid() and ruolo = 'presidente')
@@ -261,6 +264,7 @@ for each row execute function valida_formazione();
 -- ───────────────────────── Segnalazioni ─────────────────────────
 
 -- quella del presidente vale subito; quelle degli altri restano proposte finché lui non le approva
+-- (o finché non le confermano abbastanza compagni, vedi conferma_automatica)
 create or replace function stato_segnalazione() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -271,6 +275,95 @@ end $$;
 drop trigger if exists segnalazione_stato on eventi;
 create trigger segnalazione_stato before insert on eventi
 for each row execute function stato_segnalazione();
+
+-- abbastanza conferme e nessun 👎: vale da sola. Con anche un solo 👎 decide il presidente.
+create or replace function conferma_automatica() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  l lega;
+  e eventi;
+begin
+  select * into l from lega where id = 1;
+  if not l.approva_da_soli then return null; end if;
+  -- blocca l'evento: due 👍 nello stesso istante si contano uno dopo l'altro
+  select * into e from eventi where id = new.evento_id for no key update;
+  if e.stato is distinct from 'proposto' then return null; end if;
+  if exists (select 1 from voti where evento_id = e.id and valore = -1) then return null; end if;
+  if (select count(*) from voti where evento_id = e.id and valore = 1)
+     + (case when e.autore is null then 0 else 1 end) >= l.voti_necessari then
+    update eventi set stato = 'valido' where id = e.id;
+  end if;
+  return null;
+end $$;
+
+drop trigger if exists voto_conferma on voti;
+create trigger voto_conferma after insert or update on voti
+for each row execute function conferma_automatica();
+
+-- ───────────────────────── Riepilogo di fine giornata ─────────────────────────
+
+-- p_voci: [{"prof": uuid, "regola": uuid}, …] = quello che è successo quel giorno.
+-- Se qualcuno l'aveva già segnalato aggiunge un 👍 (il presidente lo approva), se no crea l'evento
+-- all'ora della prima lezione di quel prof. Restituisce quante voci ha registrato.
+create or replace function riepilogo(p_giorno date, p_voci jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := mio_id();
+  inizi constant time[] := array['8:00', '9:00', '9:55', '11:05', '12:00', '13:00']::time[]; -- come ORE in logic.ts
+  v record;
+  r regole;
+  e eventi;
+  prima_ora int;
+  inizio timestamptz;
+  fatte int := 0;
+begin
+  if me is null then raise exception 'Accesso mancante'; end if;
+  if p_giorno is null or p_giorno > oggi_roma() or p_giorno < date_trunc('week', oggi_roma())::date then
+    raise exception 'Il riepilogo si fa solo per i giorni di questa settimana';
+  end if;
+  if jsonb_typeof(p_voci) is distinct from 'array' or jsonb_array_length(p_voci) > 200 then
+    raise exception 'Riepilogo non valido';
+  end if;
+  -- un riepilogo alla volta: due compagni che inviano insieme non creano doppioni
+  perform pg_advisory_xact_lock(hashtext('fanta2h-riepilogo'));
+
+  for v in select distinct (x ->> 'prof')::uuid as prof, (x ->> 'regola')::uuid as regola from jsonb_array_elements(p_voci) x loop
+    select * into r from regole where id = v.regola and attiva;
+    if not found then continue; end if;
+    select min(ora) into prima_ora from orario
+     where giorno = extract(isodow from p_giorno) and v.prof = any (prof_ids);
+    if prima_ora is null then raise exception 'Quel giorno questo prof non c''era'; end if;
+    inizio := (p_giorno + inizi[prima_ora]) at time zone 'Europe/Rome';
+    if inizio > now() then raise exception 'La lezione non è ancora iniziata'; end if;
+
+    -- lo stesso evento già segnalato: nella settimana per le regole settimanali, se no in quel giorno
+    select * into e from eventi x
+     where x.prof_id = v.prof and x.regola_id = v.regola
+       and case when r.frequenza = 'settimana'
+             then date_trunc('week', x.quando at time zone 'Europe/Rome') = date_trunc('week', p_giorno::timestamp)
+             else (x.quando at time zone 'Europe/Rome')::date = p_giorno end
+     order by array_position(array['valido', 'proposto', 'rifiutato'], x.stato), x.quando
+     limit 1;
+
+    if not found then
+      insert into eventi (prof_id, regola_id, quando, autore) values (v.prof, v.regola, inizio, me);
+    elsif e.stato = 'valido' then
+      continue;
+    elsif sono_presidente() then
+      update eventi set stato = 'valido' where id = e.id;
+    elsif e.stato = 'rifiutato' or e.autore = me then
+      continue; -- l'ha già rifiutato il presidente, o l'avevi segnalato tu
+    else
+      insert into voti (evento_id, giocatore_id, valore) values (e.id, me, 1)
+      on conflict (evento_id, giocatore_id) do update set valore = 1;
+    end if;
+    fatte := fatte + 1;
+  end loop;
+  return fatte;
+end $$;
+
+revoke all on function riepilogo(date, jsonb) from public, anon;
+grant execute on function riepilogo(date, jsonb) to authenticated;
 
 -- ───────────────────────── Sicurezza (Row Level Security) ─────────────────────────
 

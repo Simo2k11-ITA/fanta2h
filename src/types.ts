@@ -11,6 +11,8 @@ export interface Lega {
   voti_necessari: number
   /** Giornata di mercato ('YYYY-MM-DD'): in quel giorno si cambia anche la squadra della settimana in corso. */
   mercato?: string | null
+  /** Vale da sola con `voti_necessari` conferme e nessun 👎. Manca se il database non è aggiornato (e allora niente riepilogo). */
+  approva_da_soli?: boolean
 }
 
 export interface Giocatore {
@@ -68,6 +70,12 @@ export interface Evento {
   stato: StatoEvento
 }
 
+/** Una cosa successa, nel riepilogo di fine giornata. */
+export interface Voce {
+  prof: string
+  regola: string
+}
+
 export interface Voto {
   evento_id: string
   giocatore_id: string
@@ -105,6 +113,8 @@ export interface Api {
 
   salvaFormazione(f: Omit<Formazione, 'giocatore_id'>): Promise<void>
   segnala(prof_id: string, regola_id: string, nota: string): Promise<void>
+  /** Riepilogo di fine giornata: crea gli eventi o conferma quelli già segnalati dai compagni. */
+  riepilogo(giorno: string, voci: Voce[]): Promise<void>
   vota(evento_id: string, valore: 1 | -1 | 0): Promise<void>
   eliminaEvento(id: string): Promise<void>
   /** La tua foto profilo (JPEG già rimpicciolito); null per toglierla. */

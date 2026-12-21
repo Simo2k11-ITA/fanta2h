@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import {
-  GIORNI, ORE, chiApprova, classificaGenerale, classificaSettimana, dataBreve, eventiContati, inClasse,
-  primoNome, sonoPresidente, profDelGiorno, roma, settimanaCorrente,
+  GIORNI, ORE, classificaGenerale, classificaSettimana, dataBreve, eventiContati, inClasse,
+  primoNome, quandoVale, sonoPresidente, profDelGiorno, roma, settimanaCorrente,
 } from '../logic'
 import { Icona, Pallino, Testa, Titolo, Vuoto, useApp } from '../ui'
 import EventoCard from './Evento'
+import { InvitoRiepilogo } from './Riepilogo'
 import Podio, { podioAperto } from './Podio'
 import { Conta, Tilt, chiediGiro, giroPronto, serveConsenso, tre, vibra } from '../feel'
 
@@ -78,6 +79,8 @@ export default function Oggi() {
         </div>
       </Tilt>
 
+      <InvitoRiepilogo />
+
       {adesso ? (
         <section className="vetro scheda adesso">
           <p className="sopratitolo">
@@ -123,8 +126,8 @@ export default function Oggi() {
           <Titolo>Da approvare · {daConfermare.length}</Titolo>
           <p className="tenue piccolo sotto-titolo">
             {sonoPresidente(d)
-              ? 'Tocca ✓ per farlo valere o ✕ per rifiutarlo. 👍/👎 è il parere dei compagni.'
-              : `Vale solo quando lo approva ${chiApprova(d)}. Con 👍/👎 gli dai il tuo parere.`}
+              ? 'Tocca ✓ per farlo valere o ✕ per rifiutarlo. 👍/👎 è il parere dei compagni.' + (d.lega.approva_da_soli ? ` Con ${d.lega.voti_necessari} conferme e nessun 👎 vale da solo.` : '')
+              : `Una segnalazione vale quando ${quandoVale(d)}. Metti 👍 se è vero, 👎 se non lo è.`}
           </p>
           {daConfermare.map((e) => (
             <EventoCard key={e.id} e={e} contato={false} />

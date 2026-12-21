@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FREQUENZE, chiApprova, giaSegnalato, inClasse, sonoPresidente } from '../logic'
+import { FREQUENZE, giaSegnalato, inClasse, quandoVale, sonoPresidente } from '../logic'
 import { Icona, Pallino, Punti, Segmented, Sheet, useApp } from '../ui'
 import { vibra } from '../feel'
 
@@ -53,7 +53,7 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
     const da = document.querySelector('.riepilogo')?.getBoundingClientRect()
     const ok = await esegui(
       () => api.segnala(profId, regolaId, nota.trim()),
-      presidente ? 'Segnalato: vale subito ✓' : `Segnalato! Ora deve approvarlo ${chiApprova(d)}`,
+      presidente ? 'Segnalato: vale subito ✓' : `Segnalato! Vale quando ${quandoVale(d)}`,
     )
     setInvio(false)
     if (ok) {

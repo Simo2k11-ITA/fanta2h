@@ -6,7 +6,8 @@ Il fantaprof di classe: su iPhone si apre dal link e si aggiunge alla schermata 
 - **Squadra**: tocchi i prof (al massimo 16 crediti, anche meno), scegli il capitano ⭐, salvi.
   Di solito vale dal lunedì dopo; nella **giornata di mercato** (l'admin la apre nelle impostazioni della lega, "Mercato aperto oggi") si cambia anche la squadra della settimana in corso, fino alle 23:59.
 - **Classifica**: settimana e generale.
-- **＋**: segnali un evento in tre tocchi (prof → cosa è successo → invia). Le segnalazioni del **presidente** valgono subito; quelle degli altri valgono solo quando le approva il presidente (👍/👎 dei compagni sono solo un parere).
+- **＋**: segnali un evento in tre tocchi (prof → cosa è successo → invia). Le segnalazioni del **presidente** valgono subito; quelle degli altri quando le approva il presidente, oppure da sole quando le confermano in 3 (chi segnala + i 👍) senza nessun 👎. L'approvazione automatica si spegne, e il numero si cambia, nelle impostazioni della lega.
+- **Riepilogo di fine giornata**: finite le lezioni, in Oggi compare "Com'è andata oggi?". Per ogni prof del giorno si toccano le cose successe; le risposte uguali dei compagni si sommano come conferme e l'evento finisce all'ora della lezione. Si può fare fino alla domenica per i giorni della settimana in corso (viene proposto l'ultimo giorno di scuola).
 - Il **profilo** (in alto a destra): ognuno mette la sua **foto profilo** (tocca l'avatar); all'admin serve anche per invitare e per gestire regole, prof e giocatori (e togliere una foto non adatta).
 
 Ogni compagno entra con **nome + PIN di 4 cifre** scelto al primo accesso. L'admin crea l'elenco dei nomi e può resettare un PIN dimenticato.
@@ -26,7 +27,7 @@ Ogni compagno entra con **nome + PIN di 4 cifre** scelto al primo accesso. L'adm
 
 ### Aggiornare un database già online
 
-Se il database esisteva prima di una novità (es. la foto profilo, il budget a 16, l'approvazione solo del presidente, la giornata di mercato, il dispositivo con cui entra ciascuno), riesegui `supabase/schema.sql` nello SQL Editor: si può rieseguire senza perdere dati. Crea la colonna `foto` e lo spazio *foto* in Storage. Finché non lo fai l'app funziona lo stesso, solo senza foto.
+Se il database esisteva prima di una novità (es. la foto profilo, il budget a 16, l'approvazione solo del presidente, la giornata di mercato, il riepilogo di fine giornata con l'approvazione automatica, il dispositivo con cui entra ciascuno), riesegui `supabase/schema.sql` nello SQL Editor: si può rieseguire senza perdere dati. Crea la colonna `foto` e lo spazio *foto* in Storage. Finché non lo fai l'app funziona lo stesso, solo senza le novità (es. foto e riepilogo non compaiono).
 
 ## Sull'iPhone
 

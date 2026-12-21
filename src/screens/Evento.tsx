@@ -1,5 +1,5 @@
 import type { Evento } from '../types'
-import { chiApprova, eValido, quandoFa, sonoPresidente, voti, primoNome } from '../logic'
+import { eValido, quandoFa, sonoPresidente, voti, primoNome } from '../logic'
 import { Icona, Pallino, Punti, useApp } from '../ui'
 import { vibra } from '../feel'
 
@@ -49,7 +49,7 @@ export default function EventoCard({ e, contato }: { e: Evento; contato: boolean
                 else vibra.scelta()
                 esegui(() => api.vota(e.id, mio === 1 ? 0 : 1))
               }}
-              aria-label={`D’accordo (parere per ${chiApprova(d)})`}
+              aria-label="È vero"
             >
               <Icona n="pollice" size={17} fill={mio === 1} /> <span key={up} className="salta">{up}</span>
             </button>

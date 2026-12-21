@@ -1,4 +1,4 @@
-import type { Dati, Evento, Formazione, Frequenza, Prof, Voto } from './types'
+import type { Dati, Evento, Formazione, Frequenza, Lega, Prof, Regola, Voto } from './types'
 
 // ───────── Tempo (sempre ora di Roma) ─────────
 
@@ -115,7 +115,7 @@ export function voti(e: Evento, tutti: Voto[]) {
   return { up, down }
 }
 
-/** Un evento vale solo se l'ha approvato il presidente (le sue segnalazioni valgono subito). */
+/** Un evento vale se l'ha approvato il presidente (le sue segnalazioni valgono subito) o l'hanno confermato abbastanza compagni. */
 export function eValido(e: Evento): boolean {
   return e.stato === 'valido'
 }
@@ -283,12 +283,98 @@ export function giaSegnalato(d: Dati, prof_id: string, regola_id: string, quando
 }
 
 export const sonoAdmin = (d: Dati) => d.me.ruolo === 'presidente' || d.me.ruolo === 'admin'
-/** Il presidente è l'unico che approva le segnalazioni. */
+/** Il presidente approva e rifiuta le segnalazioni. */
 export const sonoPresidente = (d: Dati) => d.me.ruolo === 'presidente'
 /** Nome di chi approva, da mostrare nei testi. */
 export function chiApprova(d: Dati): string {
   const p = d.giocatori.find((g) => g.ruolo === 'presidente')
   return p ? primoNome(p.nome) : 'il presidente'
+}
+
+/** Quante persone dicono che è successo: chi l'ha segnalato + i 👍. */
+export const conferme = (e: Evento, tutti: Voto[]) => voti(e, tutti).up + (e.autore ? 1 : 0)
+
+/** Abbastanza conferme e nessun 👎: vale senza aspettare il presidente (nel database: conferma_automatica). */
+export function confermato(e: Evento, tutti: Voto[], l: Lega): boolean {
+  return !!l.approva_da_soli && voti(e, tutti).down === 0 && conferme(e, tutti) >= l.voti_necessari
+}
+
+/** Come fa a valere la segnalazione di un giocatore: "la approva Anna" o "la confermate in 3". */
+export function quandoVale(d: Dati): string {
+  const chi = `la approva ${chiApprova(d)}`
+  return d.lega.approva_da_soli ? `la confermate in ${d.lega.voti_necessari} (senza 👎) o ${chi}` : chi
+}
+
+// ───────── Riepilogo di fine giornata ─────────
+
+/** Le ore di lezione di un prof in un certo giorno ('YYYY-MM-DD'), in ordine. */
+export function oreDelProf(d: Pick<Dati, 'orario'>, giorno: string, prof_id: string): number[] {
+  const wd = giornoSettimana(giorno)
+  return d.orario.filter((s) => s.giorno === wd && s.prof_ids.includes(prof_id)).map((s) => s.ora).sort((a, b) => a - b)
+}
+
+const giornoSettimana = (s: string) => ((new Date(s + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1
+
+/** L'istante in cui inizia una lezione (ora di Roma, estiva o solare). */
+export function inizioLezione(giorno: string, ora: number): Date {
+  const min = ORE[ora - 1].inizio
+  const utc = new Date(giorno + 'T00:00:00Z').getTime() + min * 60000
+  return new Date(utc - (roma(new Date(utc)).min - min) * 60000)
+}
+
+/**
+ * Il giorno di cui fare il riepilogo: oggi se le lezioni sono finite, se no l'ultimo giorno
+ * di scuola di questa settimana (la settimana scorsa è chiusa). null = niente da riepilogare.
+ */
+export function giornoRiepilogo(d: Pick<Dati, 'orario'>, quando: Date = new Date()): string | null {
+  const r = roma(quando)
+  for (let wd = r.wd; wd >= 1; wd--) {
+    const ultima = Math.max(0, ...d.orario.filter((s) => s.giorno === wd && s.prof_ids.length).map((s) => s.ora))
+    if (!ultima) continue
+    if (wd === r.wd && r.min < (ORE[ultima]?.inizio ?? FINE_GIORNATA)) continue
+    return addGiorni(r.data, wd - r.wd)
+  }
+  return null
+}
+
+/** I prof di quel giorno, nell'ordine delle lezioni. */
+export function profRiepilogo(d: Dati, giorno: string): { prof: Prof; ore: number[] }[] {
+  return d.prof
+    .filter((p) => p.attivo)
+    .map((prof) => ({ prof, ore: oreDelProf(d, giorno, prof.id) }))
+    .filter((x) => x.ore.length)
+    .sort((a, b) => a.ore[0] - b.ore[0])
+}
+
+const PRIORITA = { valido: 0, proposto: 1, rifiutato: 2 }
+
+/**
+ * Lo stesso evento già segnalato quel giorno (o in quella settimana, per le regole settimanali).
+ * Nel riepilogo una regola "a lezione" conta una volta sola al giorno: nessuno ricorda in quale delle due ore.
+ */
+export function eventoDelGiorno(d: Pick<Dati, 'eventi' | 'regole'>, giorno: string, prof_id: string, regola_id: string): Evento | null {
+  const settimanale = d.regole.find((r) => r.id === regola_id)?.frequenza === 'settimana'
+  const trovati = d.eventi.filter((e) => {
+    if (e.prof_id !== prof_id || e.regola_id !== regola_id) return false
+    const data = roma(new Date(e.quando)).data
+    return settimanale ? lunedi(data) === lunedi(giorno) : data === giorno
+  })
+  return trovati.sort((a, b) => PRIORITA[a.stato] - PRIORITA[b.stato] || a.quando.localeCompare(b.quando))[0] ?? null
+}
+
+/** Le regole da proporre per un prof: prima quelle che gli capitano più spesso, poi le più comuni in generale. */
+export function regolePerProf(d: Dati, prof_id: string): Regola[] {
+  const sue = new Map<string, number>()
+  const tutte = new Map<string, number>()
+  for (const e of d.eventi) {
+    if (e.stato === 'rifiutato') continue
+    tutte.set(e.regola_id, (tutte.get(e.regola_id) ?? 0) + 1)
+    if (e.prof_id === prof_id) sue.set(e.regola_id, (sue.get(e.regola_id) ?? 0) + 1)
+  }
+  const n = (m: Map<string, number>, r: Regola) => m.get(r.id) ?? 0
+  return d.regole
+    .filter((r) => r.attiva)
+    .sort((a, b) => n(sue, b) - n(sue, a) || n(tutte, b) - n(tutte, a) || Math.abs(a.punti) - Math.abs(b.punti))
 }
 
 export const FREQUENZE: { v: Frequenza; label: string; breve: string }[] = [

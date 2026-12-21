@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Api, Dati, Formazione, Giocatore, Lega, NomeLega, Prof, Regola, Slot, Evento, Voto } from './types'
+import type { Api, Dati, Formazione, Giocatore, Lega, NomeLega, Prof, Regola, Slot, Evento, Voce, Voto } from './types'
 import { creaDemo } from './demo'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -49,9 +49,11 @@ function creaSupabase(url: string, key: string): Api {
     return r
   }
 
-  // idem per la giornata di mercato (colonna lega.mercato)
+  // idem per la giornata di mercato (colonna lega.mercato) e per l'approvazione automatica
   async function caricaLega() {
-    const r = await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato').eq('id', 1).single()
+    let r = await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato,approva_da_soli').eq('id', 1).single()
+    if (r.error && /approva_da_soli/.test(r.error.message))
+      r = (await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato').eq('id', 1).single()) as typeof r
     if (r.error && /mercato/.test(r.error.message))
       return sb.from('lega').select('nome,codice,budget,titolari,voti_necessari').eq('id', 1).single()
     return r
@@ -164,6 +166,9 @@ function creaSupabase(url: string, key: string): Api {
     },
     async segnala(prof_id, regola_id, nota) {
       check(await sb.from('eventi').insert({ prof_id, regola_id, nota, autore: mioId }))
+    },
+    async riepilogo(giorno: string, voci: Voce[]) {
+      check(await sb.rpc('riepilogo', { p_giorno: giorno, p_voci: voci }))
     },
     async vota(evento_id, valore) {
       if (valore === 0) check(await sb.from('voti').delete().match({ evento_id, giocatore_id: mioId }))

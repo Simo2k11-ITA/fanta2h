@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
-import { FREQUENZE, chiApprova, mercatoAperto, oggi, segno, sonoAdmin } from '../logic'
+import { FREQUENZE, chiApprova, mercatoAperto, oggi, quandoVale, segno, sonoAdmin } from '../logic'
 import { Avatar, Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
 import { chiediGiro, fermaGiro, tre, vibra } from '../feel'
 import { STILI, applicaStile, stileAttuale } from '../stile'
@@ -47,8 +47,13 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
             Il <b>capitano</b> ⭐ fa punti doppi. La riserva entra se un titolare fa zero eventi e prende <b>metà dei punti</b> (senza decimali).
           </li>
           <li>
-            Le segnalazioni di <b>{chiApprova(d)}</b> valgono subito; quelle degli altri valgono solo quando le approva lui. Con 👍/👎 gli dai il tuo parere.
+            Le segnalazioni di <b>{chiApprova(d)}</b> valgono subito. Quella di un altro vale quando {quandoVale(d)}.
           </li>
+          {d.lega.approva_da_soli !== undefined && (
+            <li>
+              Finite le lezioni, in Oggi trovi il <b>riepilogo</b>: tocchi quello che è successo con ogni prof. Le risposte uguali si sommano.
+            </li>
+          )}
           <li>La formazione si blocca la domenica alle 23:59.</li>
           {mercatoAperto(d.lega) && (
             <li>
@@ -623,6 +628,8 @@ function EditLega({ onClose }: { onClose: () => void }) {
           titolari: x.titolari,
           // la colonna mercato si manda solo se è cambiata (un database non aggiornato non ce l'ha)
           ...(mercato !== mercatoAperto(d.lega) ? { mercato: x.mercato ?? null } : {}),
+          ...(x.approva_da_soli !== d.lega.approva_da_soli ? { approva_da_soli: x.approva_da_soli } : {}),
+          ...(x.voti_necessari !== d.lega.voti_necessari ? { voti_necessari: x.voti_necessari } : {}),
         }),
       'Impostazioni salvate',
     )) && onClose()
@@ -660,6 +667,24 @@ function EditLega({ onClose }: { onClose: () => void }) {
           </span>
           <Interruttore on={mercato} onChange={(v) => setX({ ...x, mercato: v ? oggi() : null })} />
         </div>
+        {x.approva_da_soli !== undefined && (
+          <div className="riga">
+            <span className="riga-testo">
+              <strong>Approvazione automatica</strong>
+              <small>Se abbastanza compagni confermano e nessuno mette 👎, l’evento vale da solo</small>
+            </span>
+            <Interruttore on={x.approva_da_soli} onChange={(v) => setX({ ...x, approva_da_soli: v })} />
+          </div>
+        )}
+        {x.approva_da_soli && (
+          <div className="riga">
+            <span className="riga-testo">
+              <strong>Conferme necessarie</strong>
+              <small>Contando anche chi l’ha segnalato</small>
+            </span>
+            <Stepper value={x.voti_necessari} onChange={(n) => setX({ ...x, voti_necessari: n })} min={2} max={30} />
+          </div>
+        )}
       </div>
       <p className="tenue piccolo">
         Se cambi i titolari, chi ha già una formazione dovrà rifarla per la prossima settimana.
