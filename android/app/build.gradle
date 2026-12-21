@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La firma dell'APK: chiave e password stanno in android/firma.properties (fuori da GitHub).
+// Senza quel file si costruisce solo la versione di prova (debug).
+def firma = new Properties()
+def fileFirma = rootProject.file('firma.properties')
+if (fileFirma.exists()) fileFirma.withInputStream { firma.load(it) }
+
+android {
+    namespace 'it.fanta2h.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'it.fanta2h.app'
+        minSdk 24
+        targetSdk 35
+        // Il guscio cambia di rado: le novità arrivano dal sito. Se lo cambi, aumenta entrambi
+        // e aggiorna ULTIMA_VERSIONE_ANDROID in src/piattaforma.ts.
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (firma['storeFile']) {
+            release {
+                storeFile rootProject.file(firma['storeFile'])
+                storePassword firma['storePassword']
+                keyAlias firma['keyAlias']
+                keyPassword firma['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (firma['storeFile']) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

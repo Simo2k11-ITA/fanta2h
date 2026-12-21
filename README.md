@@ -1,6 +1,6 @@
 # Fanta2H
 
-Il fantaprof di classe, fatto per iPhone: si apre dal link, si aggiunge alla schermata Home e sembra un'app.
+Il fantaprof di classe: su iPhone si apre dal link e si aggiunge alla schermata Home; su Android c'è l'app da installare (`fanta2h.apk`). In entrambi i casi è lo stesso sito, quindi ogni modifica arriva subito a tutti.
 
 - **Oggi**: i tuoi punti, chi è in classe adesso, gli eventi da approvare.
 - **Squadra**: tocchi i prof (al massimo 16 crediti, anche meno), scegli il capitano ⭐, salvi.
@@ -26,11 +26,24 @@ Ogni compagno entra con **nome + PIN di 4 cifre** scelto al primo accesso. L'adm
 
 ### Aggiornare un database già online
 
-Se il database esisteva prima di una novità (es. la foto profilo, il budget a 16, l'approvazione solo del presidente, la giornata di mercato), riesegui `supabase/schema.sql` nello SQL Editor: si può rieseguire senza perdere dati. Crea la colonna `foto` e lo spazio *foto* in Storage. Finché non lo fai l'app funziona lo stesso, solo senza foto.
+Se il database esisteva prima di una novità (es. la foto profilo, il budget a 16, l'approvazione solo del presidente, la giornata di mercato, il dispositivo con cui entra ciascuno), riesegui `supabase/schema.sql` nello SQL Editor: si può rieseguire senza perdere dati. Crea la colonna `foto` e lo spazio *foto* in Storage. Finché non lo fai l'app funziona lo stesso, solo senza foto.
 
 ## Sull'iPhone
 
 Apri il link in **Safari** → tasto Condividi → **Aggiungi alla schermata Home**. Poi apri l'app dall'icona ed entra con nome e PIN.
+
+## Su Android
+
+Dal telefono Android apri il link: in basso c'è **Scarica l'app** (o il link diretto `https://<utente>.github.io/fanta2h/fanta2h.apk`). Aprila dai download e consenti l'installazione da quella fonte. Poi entra con nome e PIN come sempre.
+
+L'app Android (cartella `android/`) è solo un guscio che apre il sito: le schermate, le regole e le novità arrivano dal sito, quindi **non serve reinstallarla** quando l'app cambia. Si riaggiorna da sola a ogni apertura (e dopo un'ora in background).
+Il sito la riconosce (`src/piattaforma.ts`): nel profilo l'admin vede per ogni giocatore se è entrato da *App Android*, *App iPhone* o *Browser*.
+
+Va ricostruita solo se cambia il guscio (icona, nome, permessi…):
+
+1. Metti in `android/` la chiave `fanta2h.jks` e `firma.properties` (non sono su GitHub: tienile al sicuro, senza di loro gli aggiornamenti non si installano sopra l'app esistente).
+2. Aumenta `versionCode` in `android/app/build.gradle` e `ULTIMA_VERSIONE_ANDROID` in `src/piattaforma.ts` (chi ha la versione vecchia vede "Aggiorna l'app").
+3. `./android/costruisci.sh` (serve l'Android SDK) → scrive `public/fanta2h.apk`, poi pubblica.
 
 ## Sviluppo
 

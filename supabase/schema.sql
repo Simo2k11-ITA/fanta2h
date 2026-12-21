@@ -24,10 +24,13 @@ create table if not exists giocatori (
   ruolo text not null default 'giocatore' check (ruolo in ('presidente', 'admin', 'giocatore')),
   user_id uuid unique references auth.users on delete set null,
   foto text,
+  -- da dove è entrato l'ultima volta: 'android' (app .apk), 'iphone' (app sulla Home), 'web' (browser)
+  dispositivo text,
   creato timestamptz not null default now()
 );
--- per chi aveva già il database prima della foto profilo
+-- per chi aveva già il database prima della foto profilo / del dispositivo
 alter table giocatori add column if not exists foto text;
+alter table giocatori add column if not exists dispositivo text;
 
 -- email tecnica usata per il login (nome + PIN): nessuno la legge direttamente
 create table if not exists accessi (
@@ -188,6 +191,18 @@ begin
 end $$;
 
 grant execute on function imposta_foto(text) to authenticated;
+
+-- ───────────────────────── Dispositivo ─────────────────────────
+
+-- ognuno segna solo il proprio; si scrive solo quando cambia (ogni modifica avvisa le app di tutti)
+create or replace function segna_dispositivo(p text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p not in ('android', 'iphone', 'web') then raise exception 'Dispositivo non valido'; end if;
+  update giocatori set dispositivo = p where id = mio_id() and dispositivo is distinct from p;
+end $$;
+
+grant execute on function segna_dispositivo(text) to authenticated;
 
 -- le foto stanno in Supabase Storage (bucket pubblico, solo JPEG piccoli: l'app le rimpicciolisce)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

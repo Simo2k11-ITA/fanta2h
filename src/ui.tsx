@@ -48,6 +48,7 @@ const P: Record<string, ReactNode> = {
   chiudi: <path d="M6 6l12 12M18 6 6 18" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   avanti: <path d="m9 5 7 7-7 7" />,
+  scarica: <path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M5 20h14" />,
   indietro: <path d="m15 5-7 7 7 7" />,
   su: <path d="M7 14l5-5 5 5" />,
   giu: <path d="M7 10l5 5 5-5" />,
@@ -128,10 +129,12 @@ export function Sheet({ titolo, onClose, children, azione }: { titolo: string; o
     vibra.tocco()
     const h = (e: KeyboardEvent) => e.key === 'Escape' && chiudi()
     window.addEventListener('keydown', h)
+    const togli = suIndietro(chiudi)
     aperti++
     document.body.classList.add('bloccato')
     return () => {
       window.removeEventListener('keydown', h)
+      togli()
       if (--aperti === 0) document.body.classList.remove('bloccato')
     }
   }, [])
@@ -155,6 +158,22 @@ export function Sheet({ titolo, onClose, children, azione }: { titolo: string; o
   )
 }
 let aperti = 0
+
+// Tasto "indietro" di Android (app .apk): chiude l'ultima cosa aperta (foglio, domanda…).
+const chiusure: (() => void)[] = []
+/** Registra cosa fare con "indietro" finché è aperto; restituisce la funzione per toglierlo. */
+export function suIndietro(fn: () => void) {
+  chiusure.push(fn)
+  return () => {
+    const i = chiusure.lastIndexOf(fn)
+    if (i >= 0) chiusure.splice(i, 1)
+  }
+}
+window.fanta2hIndietro = () => {
+  const fn = chiusure.pop()
+  fn?.()
+  return !!fn
+}
 
 /** Intestazione delle pagine, con il tuo profilo in alto a destra. */
 export function Testa({ sopra, titolo }: { sopra: ReactNode; titolo: ReactNode }) {

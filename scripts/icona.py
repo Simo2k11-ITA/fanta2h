@@ -40,3 +40,13 @@ for n in (512, 192, 180, 32):
     icona.resize((n, n), Image.LANCZOS).save(OUT / f'icon-{n}.png')
 contenuto(0.8).resize((512, 512), Image.LANCZOS).save(OUT / 'icon-512-maskable.png')
 print('icone salvate in', OUT)
+
+# Android (app .apk): icona adattiva (il telefono sceglie la forma: cerchio, goccia, quadrato…).
+# Si vede solo il centro (72 dp su 108): il disegno sta in quella zona, lo sfondo sfumato riempie il resto.
+RES = QUI.parent / 'android' / 'app' / 'src' / 'main' / 'res'
+for cartella, dp in (('mdpi', 1), ('hdpi', 1.5), ('xhdpi', 2), ('xxhdpi', 3), ('xxxhdpi', 4)):
+    d = RES / f'mipmap-{cartella}'
+    d.mkdir(parents=True, exist_ok=True)
+    icona.resize((round(48 * dp),) * 2, Image.LANCZOS).save(d / 'ic_launcher.png')
+    contenuto(0.68).resize((round(108 * dp),) * 2, Image.LANCZOS).save(d / 'ic_launcher_foreground.png')
+print('icone Android salvate in', RES)

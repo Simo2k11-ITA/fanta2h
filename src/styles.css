@@ -18,8 +18,9 @@
   --luce: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
   --riempi: rgba(120, 120, 140, 0.12);
   --r: 24px;
-  --top: env(safe-area-inset-top, 0px);
-  --bottom: env(safe-area-inset-bottom, 0px);
+  /* nell'app Android i bordi delle barre di sistema li passa l'app (--android-*) */
+  --top: var(--android-top, env(safe-area-inset-top, 0px));
+  --bottom: var(--android-bottom, env(safe-area-inset-bottom, 0px));
   color-scheme: light dark;
 }
 
@@ -66,20 +67,18 @@ body {
   overscroll-behavior-y: none;
 }
 
-/* app sulla Home: contenuto fino ai bordi dello schermo.
+/* app sulla Home dell'iPhone o app Android: contenuto fino ai bordi dello schermo.
    Una leggera sfumatura scura dietro l'ora e la batteria (che sono bianche) le rende leggibili. */
-@media (display-mode: standalone) {
-  body::after {
-    content: '';
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: calc(var(--top) + 14px);
-    z-index: 35;
-    pointer-events: none;
-    background: linear-gradient(rgba(10, 14, 40, 0.38), rgba(10, 14, 40, 0));
-  }
+html.app body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--top) + 14px);
+  z-index: 35;
+  pointer-events: none;
+  background: linear-gradient(rgba(10, 14, 40, 0.38), rgba(10, 14, 40, 0));
 }
 
 body.bloccato {
@@ -333,6 +332,11 @@ p {
   background: var(--riempi);
   color: var(--accento-testo, var(--accento));
   transition: transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1), opacity 0.15s;
+}
+
+a.bottone {
+  text-decoration: none;
+  flex-shrink: 0;
 }
 
 .bottone:active:not(:disabled) {

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Api, Dati } from './types'
 import { creaApi } from './api'
 import { vibra } from './feel'
-import { AppCtx, Icona, Sheet, type Ctx, type Tab } from './ui'
+import { dispositivo } from './piattaforma'
+import { AppCtx, Icona, Sheet, suIndietro, type Ctx, type Tab } from './ui'
 import Login from './screens/Login'
 import Oggi from './screens/Oggi'
 import Squadra from './screens/Squadra'
@@ -127,6 +128,23 @@ function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
     },
     [ricarica, toast],
   )
+
+  // con l'app Android, "indietro" sulla domanda aperta vale "Annulla"
+  useEffect(() => {
+    if (!domanda) return
+    return suIndietro(() => {
+      domanda.risolvi(false)
+      setDomanda(null)
+    })
+  }, [domanda])
+
+  // si ricorda da dove entri (app Android, app iPhone, browser): solo quando cambia
+  const segnato = useRef(false)
+  useEffect(() => {
+    if (!d || segnato.current) return
+    segnato.current = true
+    if (d.me.dispositivo !== dispositivo) api.segnaDispositivo(dispositivo).catch(() => {})
+  }, [d, api])
 
   const chiedi = useCallback(
     (titolo: string, testo: string, bottone: string, distruttivo = false) =>

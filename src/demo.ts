@@ -209,6 +209,10 @@ export function creaDemo(): Api {
       }) : null
       salva()
     },
+    async segnaDispositivo(d) {
+      io().dispositivo = d
+      salva()
+    },
     async eliminaEvento(id) {
       const me = io()
       const e = s.eventi.find((x) => x.id === id)

@@ -3,6 +3,7 @@ import type { Api, NomeLega } from '../types'
 import { Icona } from '../ui'
 import { Tilt, vibra } from '../feel'
 import { CODICE_DEMO } from '../demo'
+import { LINK_APK, androidNelBrowser } from '../piattaforma'
 
 const CHIAVE_CODICE = 'fanta2h-codice'
 
@@ -151,6 +152,12 @@ export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => v
           </form>
           {api.modo === 'demo' && <p className="tenue piccolo">Demo: il codice è {CODICE_DEMO}</p>}
         </div>
+      )}
+
+      {androidNelBrowser && passo !== 'pin' && passo !== 'conferma' && (
+        <a className="link" href={LINK_APK} download="Fanta2H.apk">
+          Hai Android? Scarica l’app
+        </a>
       )}
 
       {passo === 'nome' && (

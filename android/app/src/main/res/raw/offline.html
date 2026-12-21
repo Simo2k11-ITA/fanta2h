@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         font-family: system-ui, sans-serif; background: #eef1f7; color: #0b0c10; text-align: center; padding: 24px; box-sizing: border-box; }
+  @media (prefers-color-scheme: dark) { body { background: #05060b; color: #f5f6fa; } }
+  .scheda { max-width: 320px; }
+  h2 { margin: 0 0 8px; font-size: 22px; }
+  p { margin: 0 0 22px; opacity: .6; line-height: 1.4; }
+  button { font: inherit; font-weight: 600; font-size: 17px; border: 0; border-radius: 14px; padding: 14px 28px;
+           background: linear-gradient(135deg, #0a84ff, #5e5ce6); color: #fff; }
+</style>
+</head>
+<body>
+  <div class="scheda">
+    <h2>Niente connessione</h2>
+    <p>Fanta2H ha bisogno di internet per i punti e le squadre. Controlla il Wi-Fi o i dati e riprova.</p>
+    <button onclick="Fanta2HAndroid.riprova()">Riprova</button>
+  </div>
+</body>
+</html>

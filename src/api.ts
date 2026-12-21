@@ -40,9 +40,12 @@ function creaSupabase(url: string, key: string): Api {
   let mioId: string | null = null
 
   // se il database è di prima della foto profilo (colonna mancante) l'app funziona lo stesso
+  // (e lo stesso per il dispositivo: si prova con meno colonne finché il database risponde)
   async function caricaGiocatori() {
-    const r = await sb.from('giocatori').select('id,nome,ruolo,user_id,foto').order('nome')
-    if (r.error && /foto/.test(r.error.message)) return sb.from('giocatori').select('id,nome,ruolo,user_id').order('nome')
+    let r = await sb.from('giocatori').select('id,nome,ruolo,user_id,foto,dispositivo').order('nome')
+    if (r.error && /dispositivo/.test(r.error.message))
+      r = (await sb.from('giocatori').select('id,nome,ruolo,user_id,foto').order('nome')) as typeof r
+    if (r.error && /foto/.test(r.error.message)) r = (await sb.from('giocatori').select('id,nome,ruolo,user_id').order('nome')) as typeof r
     return r
   }
 
@@ -181,6 +184,10 @@ function creaSupabase(url: string, key: string): Api {
         check(await sb.rpc('imposta_foto', { p_url: null }))
         await bucket.remove([file])
       }
+    },
+
+    async segnaDispositivo(d) {
+      await sb.rpc('segna_dispositivo', { p: d }) // se il database è vecchio non importa
     },
 
     async decidi(evento_id, stato) {

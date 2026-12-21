@@ -5,6 +5,8 @@ import { Avatar, Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper,
 import { chiediGiro, fermaGiro, tre, vibra } from '../feel'
 import { STILI, applicaStile, stileAttuale } from '../stile'
 import { preparaFoto } from '../foto'
+import { NOMI_DISPOSITIVO } from '../piattaforma'
+import AppAndroid from './AppAndroid'
 
 const COLORI = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff6482', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#ac8e68']
 const RUOLI = { presidente: 'Presidente', admin: 'Admin', giocatore: 'Giocatore' }
@@ -24,6 +26,8 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
   return (
     <>
       <MioProfilo onEsci={onEsci} />
+
+      <AppAndroid />
 
       <SceltaStile />
 
@@ -315,7 +319,9 @@ function Invito() {
   const link = `${location.origin}${location.pathname}#c=${d.lega.codice}`
   async function condividi() {
     const testo = `Entra nel ${d.lega.nome}! Apri il link, scegli il tuo nome e un PIN:`
-    if (navigator.share) {
+    if (window.Fanta2HAndroid) {
+      window.Fanta2HAndroid.condividi(`${testo} ${link}`) // app Android: WhatsApp, Telegram…
+    } else if (navigator.share) {
       try {
         await navigator.share({ title: d.lega.nome, text: testo, url: link })
       } catch {
@@ -375,6 +381,7 @@ function Giocatori({ admin, onApri }: { admin: boolean; onApri: (g: Giocatore) =
               <small>
                 {g.ruolo !== 'giocatore' ? RUOLI[g.ruolo] + ' · ' : ''}
                 {g.user_id ? 'Entrato' : 'Non ancora entrato'}
+                {admin && g.user_id && g.dispositivo ? ' · ' + NOMI_DISPOSITIVO[g.dispositivo] : ''}
               </small>
             </span>
             {g.user_id ? <span className="pallino-stato on" /> : <span className="pallino-stato" />}

@@ -1,3 +1,4 @@
+import type { Dispositivo } from './piattaforma'
 export type Ruolo = 'presidente' | 'admin' | 'giocatore'
 export type Frequenza = 'lezione' | 'giorno' | 'settimana' | 'illimitato'
 export type StatoEvento = 'proposto' | 'valido' | 'rifiutato'
@@ -19,6 +20,8 @@ export interface Giocatore {
   user_id: string | null
   /** URL della foto profilo, se l'ha messa */
   foto?: string | null
+  /** Da dove è entrato l'ultima volta: app Android, app iPhone o browser */
+  dispositivo?: Dispositivo | null
 }
 
 export interface Prof {
@@ -106,6 +109,8 @@ export interface Api {
   eliminaEvento(id: string): Promise<void>
   /** La tua foto profilo (JPEG già rimpicciolito); null per toglierla. */
   cambiaFoto(foto: Blob | null): Promise<void>
+  /** Ricorda da dove stai usando l'app (app Android, app iPhone, browser). */
+  segnaDispositivo(d: Dispositivo): Promise<void>
 
   // solo admin
   decidi(evento_id: string, stato: StatoEvento): Promise<void>
