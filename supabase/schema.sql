@@ -2,22 +2,26 @@
 -- Da incollare una volta in Supabase → SQL Editor → Run.
 -- Poi incolla il file con i dati della classe (seed.private.sql, non è su GitHub).
 
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 -- ───────────────────────── Tabelle ─────────────────────────
 
 create table if not exists lega (
   id int primary key default 1 check (id = 1),
   nome text not null default 'Fanta2H',
-  codice text not null default upper(substr(md5(random()::text), 1, 6)),
+  codice text not null default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10)),
   budget int not null default 16 check (budget between 1 and 100),
   titolari int not null default 3 check (titolari between 1 and 8),
   voti_necessari int not null default 3 check (voti_necessari between 1 and 30),
   -- giornata di mercato: quel giorno si cambia anche la squadra della settimana in corso
   mercato date,
   -- una segnalazione vale da sola quando la confermano in voti_necessari (chi l'ha fatta + i 👍) e nessuno mette 👎
-  approva_da_soli boolean not null default true
+  approva_da_soli boolean not null default true,
+  -- spento: nessun nome libero può scegliere un PIN (da spegnere quando sono entrati tutti)
+  iscrizioni boolean not null default true
 );
+alter table lega add column if not exists iscrizioni boolean not null default true;
 alter table lega add column if not exists mercato date;
 alter table lega add column if not exists approva_da_soli boolean not null default true;
 
@@ -35,11 +39,24 @@ create table if not exists giocatori (
 alter table giocatori add column if not exists foto text;
 alter table giocatori add column if not exists dispositivo text;
 
--- email tecnica usata per il login (nome + PIN): nessuno la legge direttamente
+-- PIN (solo l'impronta bcrypt) e tentativi sbagliati: nessuno legge questa tabella dall'app
 create table if not exists accessi (
   giocatore_id uuid primary key references giocatori on delete cascade,
-  login_email text not null
+  login_email text not null,
+  pin_hash text,
+  errori int not null default 0,
+  bloccato_fino timestamptz
 );
+alter table accessi add column if not exists pin_hash text;
+alter table accessi add column if not exists errori int not null default 0;
+alter table accessi add column if not exists bloccato_fino timestamptz;
+
+-- codici della classe sbagliati, per connessione (impronta dell'indirizzo, si cancella dopo un giorno)
+create table if not exists tentativi (
+  chi text not null,
+  quando timestamptz not null default now()
+);
+create index if not exists tentativi_chi on tentativi (chi, quando);
 
 create table if not exists prof (
   id uuid primary key default gen_random_uuid(),
@@ -87,8 +104,11 @@ create table if not exists eventi (
   quando timestamptz not null default now(),
   autore uuid references giocatori on delete set null,
   nota text not null default '',
-  stato text not null default 'proposto' check (stato in ('proposto', 'valido', 'rifiutato'))
+  stato text not null default 'proposto' check (stato in ('proposto', 'valido', 'rifiutato')),
+  creato timestamptz not null default now()
 );
+alter table eventi add column if not exists creato timestamptz not null default now();
+create index if not exists eventi_autore on eventi (autore, creato);
 
 create table if not exists voti (
   evento_id uuid not null references eventi on delete cascade,
@@ -96,6 +116,23 @@ create table if not exists voti (
   valore int not null check (valore in (1, -1)),
   primary key (evento_id, giocatore_id)
 );
+
+-- limiti ai testi e ai numeri: l'app li rispetta già, qui valgono anche per chi la aggira
+do $$
+declare v record;
+begin
+  for v in select * from (values
+    ('lega', 'lega_limiti', 'length(nome) <= 60 and length(codice) between 6 and 12'),
+    ('giocatori', 'giocatori_limiti', 'length(nome) between 1 and 60'),
+    ('prof', 'prof_limiti', 'length(alias) <= 60 and length(soprannome) <= 80 and length(materia) <= 80 and colore ~ ''^#[0-9a-fA-F]{3,8}$'''),
+    ('regole', 'regole_limiti', 'length(nome) <= 100 and length(descrizione) <= 200 and punti between -200 and 200'),
+    ('eventi', 'eventi_limiti', 'length(nota) <= 140')
+  ) as t (tabella, nome, regola) loop
+    if not exists (select 1 from pg_constraint where conname = v.nome) then
+      execute format('alter table %I add constraint %I check (%s)', v.tabella, v.nome, v.regola);
+    end if;
+  end loop;
+end $$;
 
 -- ───────────────────────── Funzioni di aiuto ─────────────────────────
 
@@ -132,51 +169,167 @@ $$;
 
 -- ───────────────────────── Login con nome + PIN ─────────────────────────
 
+-- Il PIN ha solo 4 cifre: lo controlla il database, che conta gli errori e blocca.
+-- La password vera dell'account è casuale, cambia a ogni accesso e nessuno la conosce,
+-- quindi provare i PIN direttamente sul login di Supabase non serve a niente.
+
+-- impronta della connessione di chi chiama (IPv6: tutta la rete /64, se no basta cambiare indirizzo)
+create or replace function chi_chiama() returns text
+language plpgsql stable set search_path = public, extensions as $$
+declare
+  h json := nullif(current_setting('request.headers', true), '')::json;
+  ip text := trim(coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1), ''));
+begin
+  begin
+    if family(ip::inet) = 6 then ip := network(set_masklen(ip::inet, 64))::text; end if;
+  exception when others then null; -- indirizzo scritto in modo strano: si usa così com'è
+  end;
+  return encode(digest('fanta2h:' || ip, 'sha256'), 'hex');
+end $$;
+
+-- il codice della classe è giusto? Dopo 30 codici sbagliati in un'ora quella connessione aspetta.
+-- Chi la usa non deve dare errore quando restituisce false: annullerebbe anche il conteggio.
+create or replace function codice_ok(p_codice text) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare
+  io text := chi_chiama();
+begin
+  if (select count(*) from tentativi t where t.chi = io and t.quando > now() - interval '1 hour') >= 30 then
+    raise exception 'Troppi tentativi con un codice sbagliato: riprova tra un''ora';
+  end if;
+  if exists (select 1 from lega where codice = upper(trim(p_codice))) then return true; end if;
+  delete from tentativi where quando < now() - interval '1 day';
+  insert into tentativi (chi) values (io);
+  return false;
+end $$;
+
+create or replace function impronta_pin(p_id uuid, p_pin text) returns text
+language sql immutable as $$ select 'fanta2h:' || p_pin || ':' || p_id::text $$;
+
 -- elenco dei nomi per la schermata "Chi sei?" (serve il codice della classe)
 create or replace function nomi_lega(p_codice text)
 returns table (id uuid, nome text, registrato boolean)
-language sql stable security definer set search_path = public as $$
-  select g.id, g.nome, exists (select 1 from accessi a where a.giocatore_id = g.id)
-  from giocatori g
-  where exists (select 1 from lega where codice = upper(trim(p_codice)))
-  order by g.nome
-$$;
-
-create or replace function email_accesso(p_codice text, p_id uuid) returns text
-language sql stable security definer set search_path = public as $$
-  select a.login_email from accessi a
-  where a.giocatore_id = p_id
-    and exists (select 1 from lega where codice = upper(trim(p_codice)))
-$$;
-
--- collega l'account appena creato al nome scelto
-create or replace function reclama(p_codice text, p_id uuid) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql volatile security definer set search_path = public as $$
 begin
-  if auth.uid() is null then raise exception 'Accesso mancante'; end if;
-  if not exists (select 1 from lega where codice = upper(trim(p_codice))) then
-    raise exception 'Codice della classe sbagliato';
-  end if;
-  if exists (select 1 from accessi where giocatore_id = p_id) then
-    raise exception 'Questo nome ha già un PIN';
-  end if;
-  update giocatori set user_id = auth.uid() where id = p_id and user_id is null;
-  if not found then raise exception 'Nome non disponibile'; end if;
-  insert into accessi (giocatore_id, login_email)
-  values (p_id, (select email from auth.users where id = auth.uid()));
+  if not codice_ok(p_codice) then return; end if;
+  return query
+    select g.id, g.nome, exists (select 1 from accessi a where a.giocatore_id = g.id)
+    from giocatori g order by g.nome;
 end $$;
 
--- l'admin "scollega" un nome (es. PIN dimenticato): la persona sceglie un PIN nuovo
+-- PIN giusto: {email, password} validi per entrare adesso. Se no {errore}.
+-- 5 PIN sbagliati: 15 minuti di attesa, poi 30, poi un'ora a ogni altro errore.
+create or replace function entra_pin(p_codice text, p_id uuid, p_pin text) returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  a accessi;
+  u uuid;
+  mail text;
+  segreta text;
+begin
+  if not codice_ok(p_codice) then return jsonb_build_object('errore', 'Codice della classe sbagliato'); end if;
+  select * into a from accessi where giocatore_id = p_id for update; -- un tentativo alla volta
+  if not found then return jsonb_build_object('errore', 'Questo nome non ha ancora un PIN'); end if;
+  if a.bloccato_fino > now() then
+    return jsonb_build_object('errore', format('Troppi PIN sbagliati: riprova tra %s minuti',
+      ceil(extract(epoch from a.bloccato_fino - now()) / 60)::int));
+  end if;
+  if coalesce(p_pin, '') !~ '^[0-9]{4}$' or a.pin_hash is null
+     or crypt(impronta_pin(p_id, p_pin), a.pin_hash) is distinct from a.pin_hash then
+    update accessi set errori = a.errori + 1,
+      bloccato_fino = case when a.errori + 1 >= 5
+        then now() + interval '15 minutes' * power(2, least(a.errori + 1 - 5, 2)) end
+    where giocatore_id = p_id;
+    return jsonb_build_object('errore', 'PIN sbagliato');
+  end if;
+
+  select x.id, x.email into u, mail from giocatori g join auth.users x on x.id = g.user_id where g.id = p_id;
+  if u is null then return jsonb_build_object('errore', 'Accesso non disponibile: chiedi all''admin di resettare il PIN'); end if;
+  segreta := encode(gen_random_bytes(32), 'hex');
+  update auth.users set encrypted_password = crypt(segreta, gen_salt('bf', 10)), updated_at = now() where id = u;
+  update accessi set errori = 0, bloccato_fino = null where giocatore_id = p_id;
+  return jsonb_build_object('email', mail, 'password', segreta);
+end $$;
+
+-- primo accesso: collega l'account appena creato al nome scelto. Restituisce l'errore, o null se è andata.
+create or replace function attiva_pin(p_codice text, p_id uuid, p_pin text) returns text
+language plpgsql volatile security definer set search_path = public, extensions as $$
+begin
+  if auth.uid() is null then return 'Accesso mancante'; end if;
+  if not codice_ok(p_codice) then return 'Codice della classe sbagliato'; end if;
+  if not (select iscrizioni from lega where id = 1) then
+    return 'Le iscrizioni sono chiuse: chiedi all''admin di riaprirle';
+  end if;
+  if coalesce(p_pin, '') !~ '^[0-9]{4}$' then return 'Il PIN deve avere 4 cifre'; end if;
+  if p_pin ~ '^(.)\1{3}$' or p_pin in ('1234', '4321', '0123', '2580', '1212', '1122') then
+    return 'PIN troppo facile: scegline un altro';
+  end if;
+  if mio_id() is not null then return 'Hai già un nome'; end if;
+  if exists (select 1 from accessi where giocatore_id = p_id) then return 'Questo nome ha già un PIN'; end if;
+  update giocatori set user_id = auth.uid() where id = p_id and user_id is null;
+  if not found then return 'Nome non disponibile'; end if;
+  insert into accessi (giocatore_id, login_email, pin_hash)
+  values (p_id, (select email from auth.users where id = auth.uid()), crypt(impronta_pin(p_id, p_pin), gen_salt('bf', 10)));
+  return null;
+end $$;
+
+-- le usava la versione vecchia dell'app: ora dicono solo di riaprirla
+create or replace function email_accesso(p_codice text, p_id uuid) returns text
+language plpgsql stable set search_path = public as $$
+begin raise exception 'C''è una versione nuova: chiudi e riapri l''app'; end $$;
+create or replace function reclama(p_codice text, p_id uuid) returns void
+language plpgsql set search_path = public as $$
+begin raise exception 'C''è una versione nuova: chiudi e riapri l''app'; end $$;
+
+-- l'admin "scollega" un nome (es. PIN dimenticato): la persona sceglie un PIN nuovo.
+-- Il presidente non si scollega dall'app: chi lo facesse potrebbe prendere il suo posto.
 create or replace function scollega(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
+declare
+  r text := (select ruolo from giocatori where id = p_id);
 begin
   if not sono_admin() then raise exception 'Solo l''admin può farlo'; end if;
+  if r = 'presidente' then raise exception 'Il PIN del presidente non si resetta dall''app'; end if;
+  if r = 'admin' and not sono_presidente() then raise exception 'Solo il presidente può farlo'; end if;
   delete from accessi where giocatore_id = p_id;
   update giocatori set user_id = null where id = p_id;
 end $$;
 
-grant execute on function nomi_lega(text), email_accesso(text, uuid) to anon, authenticated;
-grant execute on function reclama(text, uuid), scollega(uuid) to authenticated;
+-- codice nuovo se quello vecchio è finito in giro: chi è già dentro resta dentro
+create or replace function nuovo_codice() returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  c text := upper(encode(gen_random_bytes(5), 'hex'));
+begin
+  if not sono_presidente() then raise exception 'Solo il presidente può farlo'; end if;
+  update lega set codice = c where id = 1;
+  return c;
+end $$;
+
+-- chi modifica i giocatori dall'app: i ruoli li cambia solo il presidente, e il suo non si tocca.
+-- (le funzioni qui sopra girano come proprietario del database e non passano da questi controlli)
+create or replace function proteggi_giocatori() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if current_user not in ('anon', 'authenticated') then return coalesce(new, old); end if;
+  if tg_op = 'DELETE' then
+    if old.ruolo = 'presidente' then raise exception 'Il presidente non si può togliere'; end if;
+    if old.ruolo = 'admin' and not sono_presidente() then raise exception 'Solo il presidente può farlo'; end if;
+    return old;
+  end if;
+  if old.ruolo <> 'giocatore' and old.id is distinct from mio_id() and not sono_presidente() then
+    raise exception 'Solo il presidente può farlo';
+  end if;
+  if new.ruolo <> old.ruolo and (not sono_presidente() or 'presidente' in (new.ruolo, old.ruolo)) then
+    raise exception 'Solo il presidente nomina gli admin';
+  end if;
+  if new.foto is not null and new.foto is distinct from old.foto then raise exception 'Foto non valida'; end if;
+  return new;
+end $$;
+
+drop trigger if exists giocatori_protetti on giocatori;
+create trigger giocatori_protetti before update or delete on giocatori
+for each row execute function proteggi_giocatori();
 
 -- ───────────────────────── Foto profilo ─────────────────────────
 
@@ -193,8 +346,6 @@ begin
   update giocatori set foto = p_url where id = me;
 end $$;
 
-grant execute on function imposta_foto(text) to authenticated;
-
 -- ───────────────────────── Dispositivo ─────────────────────────
 
 -- ognuno segna solo il proprio; si scrive solo quando cambia (ogni modifica avvisa le app di tutti)
@@ -204,8 +355,6 @@ begin
   if p not in ('android', 'iphone', 'web') then raise exception 'Dispositivo non valido'; end if;
   update giocatori set dispositivo = p where id = mio_id() and dispositivo is distinct from p;
 end $$;
-
-grant execute on function segna_dispositivo(text) to authenticated;
 
 -- le foto stanno in Supabase Storage (bucket pubblico, solo JPEG piccoli: l'app le rimpicciolisce)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -238,10 +387,14 @@ declare
 begin
   select * into l from lega where id = 1;
   if extract(isodow from new.settimana) <> 1 then raise exception 'La settimana deve iniziare di lunedì'; end if;
+  if new.settimana > date_trunc('week', oggi_roma())::date + 7 then raise exception 'Si prepara solo la prossima settimana'; end if;
   if n <> l.titolari then raise exception 'Servono % titolari', l.titolari; end if;
   if (select count(distinct x) from unnest(new.titolari) x) <> n then raise exception 'Hai messo due volte lo stesso prof'; end if;
   if not (new.capitano = any (new.titolari)) then raise exception 'Il capitano deve essere un titolare'; end if;
   if new.riserva is not null and new.riserva = any (new.titolari) then raise exception 'La riserva non può essere anche titolare'; end if;
+  if exists (select 1 from unnest(array_remove(new.titolari || new.riserva, null)) x where not exists (select 1 from prof where id = x)) then
+    raise exception 'Un prof della squadra non esiste più';
+  end if;
   select coalesce(sum(costo), 0) into tot from prof
    where id = any (array_remove(new.titolari || new.riserva, null));
   if tot > l.budget then raise exception 'Sfori il budget: % crediti su %', tot, l.budget; end if;
@@ -255,8 +408,6 @@ language sql stable security definer set search_path = public as $$
   select distinct giocatore_id from formazioni where settimana > oggi_roma() and mio_id() is not null
 $$;
 
-grant execute on function squadre_pronte() to authenticated;
-
 drop trigger if exists formazione_valida on formazioni;
 create trigger formazione_valida before insert or update on formazioni
 for each row execute function valida_formazione();
@@ -269,6 +420,11 @@ create or replace function stato_segnalazione() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   new.stato := case when sono_presidente() then 'valido' else 'proposto' end;
+  new.creato := now();
+  if new.stato = 'proposto' and new.autore is not null
+     and (select count(*) from eventi where autore = new.autore and creato > now() - interval '1 day') >= 100 then
+    raise exception 'Troppe segnalazioni in un giorno: riprova domani';
+  end if;
   return new;
 end $$;
 
@@ -362,9 +518,6 @@ begin
   return fatte;
 end $$;
 
-revoke all on function riepilogo(date, jsonb) from public, anon;
-grant execute on function riepilogo(date, jsonb) to authenticated;
-
 -- ───────────────────────── Sicurezza (Row Level Security) ─────────────────────────
 
 alter table lega enable row level security;
@@ -433,10 +586,30 @@ create policy "voti tuoi" on voti for all
     and not exists (select 1 from eventi e where e.id = evento_id and e.autore = mio_id())
   );
 
--- accesso alle tabelle per chi ha fatto login (le policy sopra decidono cosa vede e cosa cambia)
+-- Permessi: si toglie tutto e si concede solo quello che l'app usa davvero, colonna per colonna.
+-- Le policy sopra decidono poi su quali righe. Chi non ha fatto login non tocca nessuna tabella.
+alter table tentativi enable row level security; -- nessuna policy
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on lega, giocatori, prof, regole, orario, formazioni, eventi, voti to authenticated;
-revoke all on accessi from anon, authenticated;
+revoke all on lega, giocatori, accessi, tentativi, prof, regole, orario, formazioni, eventi, voti from public, anon, authenticated;
+grant select on lega, giocatori, prof, regole, orario, formazioni, eventi, voti to authenticated;
+grant update (nome, budget, titolari, voti_necessari, mercato, approva_da_soli, iscrizioni) on lega to authenticated;
+grant insert (nome), update (nome, ruolo, foto), delete on giocatori to authenticated;
+grant insert, update, delete on prof, regole, formazioni, voti to authenticated;
+grant insert (prof_id, regola_id, nota, autore), update (stato), delete on eventi to authenticated;
+
+revoke all on function
+  mio_id(), sono_admin(), sono_presidente(), oggi_roma(), settimana_aperta(), chi_chiama(), codice_ok(text),
+  impronta_pin(uuid, text), nomi_lega(text), entra_pin(text, uuid, text), attiva_pin(text, uuid, text),
+  email_accesso(text, uuid), reclama(text, uuid), scollega(uuid), nuovo_codice(), proteggi_giocatori(),
+  imposta_foto(text), segna_dispositivo(text), valida_formazione(), squadre_pronte(), stato_segnalazione(),
+  conferma_automatica(), riepilogo(date, jsonb)
+from public, anon, authenticated;
+grant execute on function nomi_lega(text), entra_pin(text, uuid, text), email_accesso(text, uuid) to anon, authenticated;
+grant execute on function
+  mio_id(), sono_admin(), sono_presidente(), oggi_roma(), settimana_aperta(), -- servono alle policy
+  attiva_pin(text, uuid, text), reclama(text, uuid), scollega(uuid), nuovo_codice(),
+  imposta_foto(text), segna_dispositivo(text), squadre_pronte(), riepilogo(date, jsonb)
+to authenticated;
 
 -- ───────────────────────── Aggiornamenti in diretta ─────────────────────────
 
@@ -483,5 +656,17 @@ begin
   if not exists (select 1 from migrazioni where nome = 'mercato-2026-12-21') then
     update lega set mercato = date '2026-12-21' where id = 1;
     insert into migrazioni (nome) values ('mercato-2026-12-21');
+  end if;
+
+  -- PIN protetti: prima il PIN era dentro la password dell'account e si poteva provare all'infinito.
+  -- L'impronta passa in accessi (i PIN restano gli stessi) e la password diventa casuale.
+  if not exists (select 1 from migrazioni where nome = 'pin-protetti') then
+    update accessi a set pin_hash = u.encrypted_password
+    from giocatori g join auth.users u on u.id = g.user_id
+    where g.id = a.giocatore_id and a.pin_hash is null;
+    update auth.users u
+    set encrypted_password = extensions.crypt(encode(extensions.gen_random_bytes(32), 'hex'), extensions.gen_salt('bf', 10))
+    where exists (select 1 from giocatori g join accessi a on a.giocatore_id = g.id where g.user_id = u.id and a.pin_hash is not null);
+    insert into migrazioni (nome) values ('pin-protetti');
   end if;
 end $$;

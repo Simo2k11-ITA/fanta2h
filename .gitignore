@@ -6,3 +6,7 @@ dist
 supabase/*.private.sql
 *.tsbuildinfo
 supabase/.temp/
+# chiave di firma dell'app Android
+*.jks
+*.keystore
+firma.properties

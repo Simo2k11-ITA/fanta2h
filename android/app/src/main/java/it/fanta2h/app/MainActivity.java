@@ -298,6 +298,8 @@ public class MainActivity extends Activity {
                     ? Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME)
                     : new Intent(Intent.ACTION_VIEW, u);
             i.addCategory(Intent.CATEGORY_BROWSABLE);
+            i.setComponent(null); // un link non può scegliere da solo quale parte di un'altra app aprire
+            i.setSelector(null);
             startActivity(i);
         } catch (Exception ignorato) {
             // nessuna app sa aprirlo

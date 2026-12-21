@@ -16,7 +16,7 @@ export function creaApi(): Api | null {
 }
 
 function traduci(msg: string): string {
-  if (/Invalid login credentials/i.test(msg)) return 'PIN sbagliato'
+  if (/Invalid login credentials/i.test(msg)) return 'Non sono riuscito a farti entrare: riprova'
   if (/giocatori_nome_key/.test(msg)) return 'C’è già un giocatore con questo nome'
   if (/row-level security|violates row level/i.test(msg)) return 'Non si può: permesso mancante o formazione già bloccata'
   if (/rate limit|too many/i.test(msg)) return 'Troppi tentativi: aspetta qualche minuto'
@@ -33,7 +33,10 @@ function check<T extends { error: { message: string } | null }>(r: T): T {
   return r
 }
 
-const password = (id: string, pin: string) => `fanta2h:${pin}:${id}`
+/** Testo casuale non indovinabile (per l'email tecnica e la password provvisoria). */
+function casuale(byte: number): string {
+  return [...crypto.getRandomValues(new Uint8Array(byte))].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
 
 function creaSupabase(url: string, key: string): Api {
   const sb = createClient(url, key, { auth: { persistSession: true, storageKey: 'fanta2h-auth' } })
@@ -51,7 +54,9 @@ function creaSupabase(url: string, key: string): Api {
 
   // idem per la giornata di mercato (colonna lega.mercato) e per l'approvazione automatica
   async function caricaLega() {
-    let r = await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato,approva_da_soli').eq('id', 1).single()
+    let r = await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato,approva_da_soli,iscrizioni').eq('id', 1).single()
+    if (r.error && /iscrizioni/.test(r.error.message))
+      r = (await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato,approva_da_soli').eq('id', 1).single()) as typeof r
     if (r.error && /approva_da_soli/.test(r.error.message))
       r = (await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato').eq('id', 1).single()) as typeof r
     if (r.error && /mercato/.test(r.error.message))
@@ -87,22 +92,23 @@ function creaSupabase(url: string, key: string): Api {
 
     async entra(codice, id, pin, nuovo) {
       if (!nuovo) {
-        const r = check(await sb.rpc('email_accesso', { p_codice: codice, p_id: id }))
-        if (!r.data) throw new Error('Questo nome non ha ancora un PIN')
-        const s = await sb.auth.signInWithPassword({ email: r.data as string, password: password(id, pin) })
+        // il PIN lo controlla il database (che blocca dopo troppi errori) e dà una password valida solo adesso
+        const r = check(await sb.rpc('entra_pin', { p_codice: codice, p_id: id, p_pin: pin }))
+        const a = r.data as { errore?: string; email?: string; password?: string }
+        if (a.errore || !a.email || !a.password) throw new Error(a.errore ?? 'Non sono riuscito a farti entrare: riprova')
+        const s = await sb.auth.signInWithPassword({ email: a.email, password: a.password })
         if (s.error) throw new Error(traduci(s.error.message))
         mioId = id
         return
       }
-      const rand = Math.random().toString(36).slice(2, 8)
-      const email = `g${id.replace(/-/g, '').slice(0, 12)}.${rand}@fanta2h.app`
-      const s = await sb.auth.signUp({ email, password: password(id, pin) })
+      const s = await sb.auth.signUp({ email: `g${casuale(16)}@fanta2h.app`, password: casuale(32) })
       if (s.error) throw new Error(traduci(s.error.message))
       if (!s.data.session) throw new Error('In Supabase va spenta la conferma email (Authentication → Email)')
-      const r = await sb.rpc('reclama', { p_codice: codice, p_id: id })
-      if (r.error) {
+      const r = await sb.rpc('attiva_pin', { p_codice: codice, p_id: id, p_pin: pin })
+      const errore = r.error ? traduci(r.error.message) : (r.data as string | null)
+      if (errore) {
         await sb.auth.signOut()
-        throw new Error(traduci(r.error.message))
+        throw new Error(errore)
       }
       mioId = id
     },
@@ -200,6 +206,9 @@ function creaSupabase(url: string, key: string): Api {
     },
     async salvaLega(l) {
       check(await sb.from('lega').update(l).eq('id', 1))
+    },
+    async nuovoCodice() {
+      check(await sb.rpc('nuovo_codice'))
     },
     async aggiungiGiocatore(nome) {
       check(await sb.from('giocatori').insert({ nome: nome.trim() }))

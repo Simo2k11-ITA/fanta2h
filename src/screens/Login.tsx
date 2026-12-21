@@ -18,6 +18,9 @@ function codiceIniziale(): string {
   return localStorage.getItem(CHIAVE_CODICE) ?? ''
 }
 
+/** I primi PIN che uno proverebbe (li rifiuta anche il database). */
+const pinFacile = (p: string) => /^(.)\1{3}$/.test(p) || ['1234', '4321', '0123', '2580', '1212', '1122'].includes(p)
+
 type Passo = 'codice' | 'nome' | 'pin' | 'conferma'
 
 export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => void }) {
@@ -86,6 +89,7 @@ export default function Login({ api, onEntrato }: { api: Api; onEntrato: () => v
     if (nuovo.length < 4 || !scelto) return
 
     if (passo === 'pin' && !scelto.registrato) {
+      if (pinFacile(nuovo)) return sbaglio('Troppo facile da indovinare: scegline un altro')
       // primo accesso: chiedi di ripetere il PIN
       setPrimo(nuovo)
       setTimeout(() => {

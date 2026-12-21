@@ -409,13 +409,15 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
   const [nome, setNome] = useState(g.nome)
   const io = g.id === d.me.id
   const presidente = g.ruolo === 'presidente'
+  // il presidente e gli altri admin li tocca solo il presidente (lo controlla anche il database)
+  const posso = io || g.ruolo === 'giocatore' || d.me.ruolo === 'presidente'
   const fai = async (fn: () => Promise<unknown>, ok: string) => (await esegui(fn, ok)) && onClose()
   return (
     <Sheet
       titolo={g.nome}
       onClose={onClose}
       azione={
-        <button className="bottone piccolo pieno" disabled={!nome.trim() || nome === g.nome} onClick={() => fai(() => api.modificaGiocatore(g.id, { nome: nome.trim() }), 'Nome cambiato')}>
+        <button className="bottone piccolo pieno" disabled={!posso || !nome.trim() || nome === g.nome} onClick={() => fai(() => api.modificaGiocatore(g.id, { nome: nome.trim() }), 'Nome cambiato')}>
           Salva
         </button>
       }
@@ -424,7 +426,7 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
       <input className="campo" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} />
 
       <div className="vetro lista azioni">
-        {!presidente && (
+        {!presidente && d.me.ruolo === 'presidente' && (
           <button
             className="riga"
             onClick={() =>
@@ -437,7 +439,7 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
             </span>
           </button>
         )}
-        {g.foto && !io && (
+        {posso && g.foto && !io && (
           <button
             className="riga"
             onClick={async () => {
@@ -451,7 +453,7 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
             </span>
           </button>
         )}
-        {g.user_id && !io && (
+        {posso && g.user_id && !io && (
           <button
             className="riga"
             onClick={async () => {
@@ -465,7 +467,7 @@ function EditGiocatore({ g, onClose }: { g: Giocatore; onClose: () => void }) {
             </span>
           </button>
         )}
-        {!presidente && !io && (
+        {posso && !presidente && !io && (
           <button
             className="riga rossa"
             onClick={async () => {
@@ -616,7 +618,7 @@ function EditProf({ p, onClose }: { p: Partial<Prof>; onClose: () => void }) {
 }
 
 function EditLega({ onClose }: { onClose: () => void }) {
-  const { d, api, esegui } = useApp()
+  const { d, api, esegui, chiedi } = useApp()
   const [x, setX] = useState(d.lega)
   const mercato = mercatoAperto(x)
   const salva = async () =>
@@ -629,6 +631,7 @@ function EditLega({ onClose }: { onClose: () => void }) {
           // la colonna mercato si manda solo se è cambiata (un database non aggiornato non ce l'ha)
           ...(mercato !== mercatoAperto(d.lega) ? { mercato: x.mercato ?? null } : {}),
           ...(x.approva_da_soli !== d.lega.approva_da_soli ? { approva_da_soli: x.approva_da_soli } : {}),
+          ...(x.iscrizioni !== d.lega.iscrizioni ? { iscrizioni: x.iscrizioni } : {}),
           ...(x.voti_necessari !== d.lega.voti_necessari ? { voti_necessari: x.voti_necessari } : {}),
         }),
       'Impostazioni salvate',
@@ -686,6 +689,34 @@ function EditLega({ onClose }: { onClose: () => void }) {
           </div>
         )}
       </div>
+      {x.iscrizioni !== undefined && (
+        <>
+          <label className="etichetta-campo">Sicurezza</label>
+          <div className="vetro lista">
+            <div className="riga">
+              <span className="riga-testo">
+                <strong>Iscrizioni aperte</strong>
+                <small>Spegnile quando sono entrati tutti: nessuno potrà prendersi un nome libero. Riaprile se resetti un PIN</small>
+              </span>
+              <Interruttore on={x.iscrizioni} onChange={(v) => setX({ ...x, iscrizioni: v })} />
+            </div>
+            {d.me.ruolo === 'presidente' && (
+              <button
+                className="riga"
+                onClick={async () => {
+                  if (await chiedi('Cambiare il codice?', 'Il link d’invito di prima smette di funzionare. Chi è già dentro resta dentro; per rientrare dopo un’uscita servirà il link nuovo.', 'Cambia', true))
+                    (await esegui(() => api.nuovoCodice(), 'Codice cambiato')) && onClose()
+                }}
+              >
+                <span className="riga-testo">
+                  <strong>Cambia codice della classe</strong>
+                  <small>Se il link è finito a qualcuno di fuori</small>
+                </span>
+              </button>
+            )}
+          </div>
+        </>
+      )}
       <p className="tenue piccolo">
         Se cambi i titolari, chi ha già una formazione dovrà rifarla per la prossima settimana.
       </p>

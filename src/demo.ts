@@ -98,7 +98,7 @@ function iniziale(): Stato {
   }
 
   return {
-    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 16, titolari: 3, voti_necessari: 3, approva_da_soli: true },
+    lega: { nome: 'Fanta2H demo', codice: CODICE_DEMO, budget: 16, titolari: 3, voti_necessari: 3, approva_da_soli: true, iscrizioni: true },
     giocatori, pin: {}, prof, regole, orario, formazioni, eventi, voti, me: null,
   }
 }
@@ -109,6 +109,7 @@ export function creaDemo(): Api {
     s = JSON.parse(localStorage.getItem(CHIAVE) ?? '') as Stato
     if (!s?.lega) throw 0
     s.lega.approva_da_soli ??= true
+    s.lega.iscrizioni ??= true
   } catch {
     s = iniziale()
   }
@@ -149,6 +150,7 @@ export function creaDemo(): Api {
       await pausa()
       if (!codiceOk(codice)) throw new Error('Codice della classe sbagliato')
       if (nuovo) {
+        if (!s.lega.iscrizioni) throw new Error('Le iscrizioni sono chiuse: chiedi all’admin di riaprirle')
         if (s.pin[id]) throw new Error('Questo nome ha già un PIN')
         s.pin[id] = pin
         const g = s.giocatori.find((x) => x.id === id)
@@ -273,6 +275,10 @@ export function creaDemo(): Api {
       admin()
       s.giocatori = s.giocatori.filter((g) => g.id !== id)
       s.formazioni = s.formazioni.filter((f) => f.giocatore_id !== id)
+      salva()
+    },
+    async nuovoCodice() {
+      s.lega = { ...s.lega, codice: Math.random().toString(16).slice(2, 12).toUpperCase() }
       salva()
     },
     async scollega(id) {

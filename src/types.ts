@@ -13,6 +13,8 @@ export interface Lega {
   mercato?: string | null
   /** Vale da sola con `voti_necessari` conferme e nessun 👎. Manca se il database non è aggiornato (e allora niente riepilogo). */
   approva_da_soli?: boolean
+  /** Spento: i nomi liberi non possono scegliere un PIN. Manca se il database non è aggiornato. */
+  iscrizioni?: boolean
 }
 
 export interface Giocatore {
@@ -125,6 +127,8 @@ export interface Api {
   // solo admin
   decidi(evento_id: string, stato: StatoEvento): Promise<void>
   salvaLega(l: Partial<Lega>): Promise<void>
+  /** Solo il presidente: il link d'invito vecchio smette di funzionare. */
+  nuovoCodice(): Promise<void>
   aggiungiGiocatore(nome: string): Promise<void>
   modificaGiocatore(id: string, patch: Partial<Pick<Giocatore, 'nome' | 'ruolo'>>): Promise<void>
   eliminaGiocatore(id: string): Promise<void>

@@ -48,6 +48,22 @@ Va ricostruita solo se cambia il guscio (icona, nome, permessi…):
 
 Prima di pubblicare un APK nuovo: `cd android && ./gradlew testDebugUnitTest` apre l'app su un Android simulato (versioni da 7 a 17) e controlla che non si chiuda.
 
+## Sicurezza
+
+Il repo e la chiave *anon* sono pubblici: la protezione sta tutta nel database (`supabase/schema.sql`).
+
+- **PIN**: li controlla la funzione `entra_pin`. Dopo 5 errori il nome si blocca per 15 minuti, poi 30, poi un'ora a ogni altro errore; "Resetta PIN" sblocca subito. In `accessi` c'è solo l'impronta; la password dell'account è casuale e cambia a ogni accesso.
+- **Codice della classe**: dopo 30 codici sbagliati in un'ora quella connessione aspetta. Il presidente può cambiarlo da Impostazioni.
+- **Iscrizioni**: quando sono entrati tutti conviene spegnerle (Impostazioni → Sicurezza).
+- **Ruoli**: gli admin li nomina solo il presidente, e il presidente non si può togliere né resettare dall'app. Se dimentica il PIN, in SQL Editor (poi sceglie subito un PIN nuovo):
+  ```sql
+  delete from accessi where giocatore_id = (select id from giocatori where ruolo = 'presidente');
+  update giocatori set user_id = null where ruolo = 'presidente';
+  ```
+- **Permessi**: ogni tabella concede solo le colonne che l'app usa. Una colonna o funzione nuova va aggiunta all'elenco dei permessi nello schema, se no l'app riceve "permission denied".
+- **Sito**: la Content-Security-Policy è in `vite.config.ts`.
+- **Mai su GitHub**: `*.private.sql`, `.env`, `fanta2h.jks`, `firma.properties`, la chiave `service_role`.
+
 ## Sviluppo
 
 ```bash
