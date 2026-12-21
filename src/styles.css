@@ -2223,6 +2223,111 @@ html[data-stile='menta'] body::before {
   }
 }
 
+/* Musica: viola notte e magenta, con note e cuffie */
+html[data-stile='musica'] {
+  --accento: #af52de;
+  --accento-2: #ff2d92;
+}
+html[data-stile='musica'] body::before {
+  filter: saturate(130%);
+  background:
+    var(--motivo-musica, none) 0 0 / 200px 200px repeat,
+    radial-gradient(38% 30% at 12% 14%, rgba(175, 82, 222, 0.55), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(255, 45, 146, 0.42), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(94, 92, 230, 0.48), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(255, 55, 95, 0.34), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(90, 200, 250, 0.3), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='musica'] {
+    --accento: #bf5af2;
+  }
+}
+
+/* Cucina: rosso pomodoro, crema e basilico, con posate, cappello da chef e pizza */
+html[data-stile='cucina'] {
+  --accento: #e8492f;
+  --accento-2: #ff9500;
+}
+html[data-stile='cucina'] body::before {
+  filter: saturate(130%);
+  background:
+    var(--motivo-cucina, none) 0 0 / 200px 200px repeat,
+    radial-gradient(38% 30% at 12% 14%, rgba(255, 69, 58, 0.5), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(255, 204, 0, 0.42), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(255, 149, 0, 0.42), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(52, 199, 89, 0.34), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(255, 214, 165, 0.5), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='cucina'] {
+    --accento: #ff5a3c;
+  }
+}
+
+/* Calcio: verde campo, con palloni, porte e coppe */
+html[data-stile='calcio'] {
+  --accento: #1f9d55;
+  --accento-2: #34c759;
+}
+html[data-stile='calcio'] body::before {
+  filter: saturate(130%);
+  background:
+    var(--motivo-calcio, none) 0 0 / 200px 200px repeat,
+    radial-gradient(38% 30% at 12% 14%, rgba(52, 199, 89, 0.55), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(48, 209, 88, 0.36), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(0, 122, 80, 0.45), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(160, 220, 90, 0.4), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(255, 255, 255, 0.4), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='calcio'] {
+    --accento: #30d158;
+  }
+}
+
+/* Spazio: blu notte e viola, con stelle, pianeti e razzi */
+html[data-stile='spazio'] {
+  --accento: #5e5ce6;
+  --accento-2: #7d5cff;
+}
+html[data-stile='spazio'] body::before {
+  filter: saturate(130%);
+  background:
+    var(--motivo-spazio, none) 0 0 / 200px 200px repeat,
+    radial-gradient(38% 30% at 12% 14%, rgba(30, 40, 120, 0.6), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(125, 92, 255, 0.45), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(10, 132, 255, 0.4), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(191, 90, 242, 0.36), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(20, 20, 60, 0.5), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='spazio'] {
+    --accento: #7a78ff;
+  }
+}
+
+/* Mare: azzurro e sabbia, con onde, pesci e barche a vela */
+html[data-stile='mare'] {
+  --accento: #0a84ff;
+  --accento-2: #32ade6;
+}
+html[data-stile='mare'] body::before {
+  filter: saturate(130%);
+  background:
+    var(--motivo-mare, none) 0 0 / 200px 200px repeat,
+    radial-gradient(38% 30% at 12% 14%, rgba(90, 200, 250, 0.55), transparent 70%),
+    radial-gradient(34% 28% at 92% 10%, rgba(10, 132, 255, 0.42), transparent 70%),
+    radial-gradient(40% 32% at 85% 62%, rgba(0, 199, 190, 0.42), transparent 70%),
+    radial-gradient(36% 30% at 8% 78%, rgba(48, 176, 199, 0.4), transparent 70%),
+    radial-gradient(30% 26% at 50% 100%, rgba(255, 214, 140, 0.45), transparent 70%);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='mare'] {
+    --accento: #40a8ff;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-stile] body::before {
     animation: none;
@@ -2232,7 +2337,7 @@ html[data-stile='menta'] body::before {
 /* scelta dello stile nel profilo */
 .stili {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin-top: 10px;
 }
@@ -2282,4 +2387,44 @@ html[data-stile='menta'] body::before {
     radial-gradient(60% 60% at 20% 20%, rgba(0, 199, 170, 0.9), transparent 70%),
     radial-gradient(60% 60% at 85% 35%, rgba(90, 200, 250, 0.8), transparent 70%),
     radial-gradient(70% 60% at 60% 95%, rgba(52, 199, 89, 0.7), transparent 70%), #3cc4b0;
+}
+.anteprima-musica {
+  background:
+    var(--motivo-musica, none) 0 0 / 110px 110px repeat,
+    radial-gradient(60% 60% at 20% 20%, rgba(175, 82, 222, 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(255, 45, 146, 0.85), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(94, 92, 230, 0.85), transparent 70%),
+    #a36ae6;
+}
+.anteprima-cucina {
+  background:
+    var(--motivo-cucina, none) 0 0 / 110px 110px repeat,
+    radial-gradient(60% 60% at 20% 20%, rgba(255, 69, 58, 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(255, 204, 0, 0.85), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(255, 149, 0, 0.85), transparent 70%),
+    #f27a4a;
+}
+.anteprima-calcio {
+  background:
+    var(--motivo-calcio, none) 0 0 / 110px 110px repeat,
+    radial-gradient(60% 60% at 20% 20%, rgba(52, 199, 89, 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(48, 209, 88, 0.85), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(0, 122, 80, 0.85), transparent 70%),
+    #3fb86b;
+}
+.anteprima-spazio {
+  background:
+    var(--motivo-spazio, none) 0 0 / 110px 110px repeat,
+    radial-gradient(60% 60% at 20% 20%, rgba(30, 40, 120, 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(125, 92, 255, 0.85), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(10, 132, 255, 0.85), transparent 70%),
+    #4b4fb8;
+}
+.anteprima-mare {
+  background:
+    var(--motivo-mare, none) 0 0 / 110px 110px repeat,
+    radial-gradient(60% 60% at 20% 20%, rgba(90, 200, 250, 0.85), transparent 70%),
+    radial-gradient(60% 60% at 85% 35%, rgba(10, 132, 255, 0.85), transparent 70%),
+    radial-gradient(70% 60% at 60% 95%, rgba(0, 199, 190, 0.85), transparent 70%),
+    #4cb4ea;
 }
