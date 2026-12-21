@@ -2686,7 +2686,7 @@ html[data-stile='mare'] body::before {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 -4px 10px rgba(0, 0, 0, 0.12), 0 6px 16px rgba(0, 0, 0, 0.12);
   transform-origin: bottom;
-  animation: sale 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  animation: gradino-sale 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
 }
 
 .g1 .blocco {
@@ -2706,7 +2706,8 @@ html[data-stile='mare'] body::before {
   background: linear-gradient(160deg, #f3c39a, #cd8a52 55%, #a9693a);
 }
 
-@keyframes sale {
+/* nome diverso da "sale" (quella fa salire i fogli dal basso) */
+@keyframes gradino-sale {
   from {
     transform: scaleY(0.1);
     opacity: 0;
@@ -2727,10 +2728,10 @@ html[data-stile='mare'] body::before {
   height: 11px;
   border-radius: 2px;
   opacity: 0;
-  animation: cade 2.6s cubic-bezier(0.25, 0.6, 0.45, 1) forwards;
+  animation: coriandolo-cade 2.6s cubic-bezier(0.25, 0.6, 0.45, 1) forwards;
 }
 
-@keyframes cade {
+@keyframes coriandolo-cade {
   0% {
     opacity: 1;
     transform: translate(0, 0) rotate(0);
