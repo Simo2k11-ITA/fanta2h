@@ -1653,16 +1653,68 @@ button.riga:active:not(:disabled) {
   display: none;
 }
 
+/* il riquadro si allarga dal nome verso il basso (e si richiude allo stesso modo) */
+.espandi {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: espandi 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.espandi > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.classifica-voce.chiude .espandi {
+  animation: richiudi 0.26s cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+
+.classifica-voce.chiude {
+  margin: 0;
+  background: none;
+  box-shadow: none;
+  transition: margin 0.26s ease, background 0.26s, box-shadow 0.26s;
+}
+
+@keyframes espandi {
+  from {
+    grid-template-rows: 0fr;
+  }
+}
+
+@keyframes richiudi {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
 .dettaglio {
   padding: 4px 14px 14px;
   font-size: 14px;
-  animation: apri-dettaglio 0.25s ease;
 }
 
-@keyframes apri-dettaglio {
+.dettaglio-titolo,
+.dettaglio-vuoto {
+  animation: dissolvenza 0.3s ease 0.08s both;
+}
+
+/* i prof compaiono uno alla volta, in dissolvenza */
+.dettaglio-lista li {
+  animation: prof-appare 0.4s ease both;
+  animation-delay: calc(0.16s + var(--k, 0) * 0.11s);
+}
+
+@keyframes dissolvenza {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+  }
+}
+
+@keyframes prof-appare {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
   }
 }
 

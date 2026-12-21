@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   addGiorni, classificaGenerale, classificaSettimana, dataBreve, etichettaSettimana, eventiContati, formazioneDi,
   primaSettimana, primoNome, punteggio, rendimenti, settimanaCorrente, settimanaProssima, type Posto,
@@ -15,6 +15,20 @@ export default function Classifica() {
   const corrente = settimanaCorrente()
   const [sett, setSett] = useState(corrente)
   const [aperto, setAperto] = useState<string | null>(null)
+  // chi si sta richiudendo: resta un attimo, il tempo dell'animazione
+  const [chiude, setChiude] = useState<string | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
+  const tocca = (id: string) => {
+    clearTimeout(timer.current)
+    if (aperto === id) {
+      setChiude(id)
+      setAperto(null)
+      timer.current = setTimeout(() => setChiude(null), 260)
+    } else {
+      setChiude(null)
+      setAperto(id)
+    }
+  }
   const contati = useMemo(() => eventiContati(d), [d])
   const inizio = primaSettimana(d) ?? corrente
 
@@ -64,10 +78,10 @@ export default function Classifica() {
           const su = vista === 'generale' && r.prima ? r.prima - (i + 1) : 0
           const fSett = vista === 'settimana' ? sett : corrente
           return (
-            <div key={r.id} className={'classifica-voce' + (aperto === r.id ? ' aperta' : '')}>
+            <div key={r.id} className={'classifica-voce' + (aperto === r.id ? ' aperta' : chiude === r.id ? ' aperta chiude' : '')}>
               <button className={'riga classifica-riga' + (io ? ' io' : '')} aria-expanded={aperto === r.id} onClick={() => {
                 vibra.tocco()
-                setAperto(aperto === r.id ? null : r.id)
+                tocca(r.id)
               }}>
                 <span className={'posizione' + (i < 3 && r.punti > 0 ? ' medaglia' : '')}>{i < 3 && r.punti > 0 ? MEDAGLIE[i] : i + 1}</span>
                 <Avatar g={d.giocatori.find((g) => g.id === r.id) ?? r} />
@@ -81,7 +95,14 @@ export default function Classifica() {
                 </span>
                 <strong className="classifica-punti">{r.punti}</strong>
               </button>
-              {aperto === r.id && <Dettaglio giocatore={r.id} settimana={fSett} contati={contati} />}
+              {(aperto === r.id || chiude === r.id) && (
+                // si allarga dal nome verso il basso; dentro, i prof compaiono uno alla volta
+                <div className="espandi">
+                  <div>
+                    <Dettaglio giocatore={r.id} settimana={fSett} contati={contati} />
+                  </div>
+                </div>
+              )}
             </div>
           )
         })}
@@ -181,10 +202,10 @@ function ListaSquadra({ titolo, voci }: { titolo: string; voci: VoceSquadra[] })
     <div className="dettaglio">
       <p className="dettaglio-titolo">{titolo}</p>
       <ul className="dettaglio-lista">
-        {voci.map((v) => {
+        {voci.map((v, k) => {
           const p = d.prof.find((x) => x.id === v.id)
           return (
-            <li key={v.id} className={v.fuori ? 'spento' : ''}>
+            <li key={v.id} className={v.fuori ? 'spento' : ''} style={{ ['--k' as string]: k }}>
               <Pallino p={p} size={32} />
               <span className="riga-testo">
                 <strong>{p?.alias ?? '—'}</strong>
