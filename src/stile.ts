@@ -9,7 +9,7 @@ export const STILI = [
   { v: 'musica', nome: 'Musica' },
   { v: 'cucina', nome: 'Cucina' },
   { v: 'calcio', nome: 'Calcio' },
-  { v: 'spazio', nome: 'Spazio' },
+  { v: 'spazio', nome: 'Starship' },
   { v: 'mare', nome: 'Mare' },
 ] as const
 export type Stile = (typeof STILI)[number]['v']

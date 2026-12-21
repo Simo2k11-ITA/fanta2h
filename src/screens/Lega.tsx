@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
 import { FREQUENZE, chiApprova, segno, sonoAdmin } from '../logic'
 import { Avatar, Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
@@ -175,26 +175,73 @@ function MioProfilo({ onEsci }: { onEsci: () => void }) {
   )
 }
 
+// Carosello degli stili: si scorre col dito e lo sfondo dell'app cambia subito, mentre scorri.
 function SceltaStile() {
   const [stile, setStile] = useState(stileAttuale())
+  const ref = useRef<HTMLDivElement>(null)
+  const attuale = useRef(STILI.findIndex((x) => x.v === stile))
+
+  // inclina e rimpicciolisce le carte lontane dal centro; dice quale carta è al centro
+  const disponi = () => {
+    const el = ref.current
+    if (!el) return -1
+    const centro = el.scrollLeft + el.clientWidth / 2
+    let vicina = -1
+    let minima = Infinity
+    Array.from(el.children).forEach((c, i) => {
+      const h = c as HTMLElement
+      const d = (h.offsetLeft + h.offsetWidth / 2 - centro) / (h.offsetWidth + 14) // distanza, in carte
+      const a = Math.min(1, Math.abs(d))
+      h.style.setProperty('--k', String(1 - 0.2 * a))
+      h.style.setProperty('--o', String(1 - 0.5 * Math.min(1, Math.abs(d) / 1.6)))
+      h.style.setProperty('--giro', `${Math.max(-1, Math.min(1, d)) * 30}deg`)
+      if (Math.abs(d) < minima) {
+        minima = Math.abs(d)
+        vicina = i
+      }
+    })
+    return vicina
+  }
+
+  const vaiA = (i: number, liscio = true) => {
+    const el = ref.current
+    const h = el?.children[i] as HTMLElement | undefined
+    if (!el || !h) return
+    el.scrollTo({ left: h.offsetLeft + h.offsetWidth / 2 - el.clientWidth / 2, behavior: liscio ? 'smooth' : 'auto' })
+  }
+
+  useEffect(() => {
+    vaiA(attuale.current, false)
+    disponi()
+    const ridisponi = () => disponi()
+    addEventListener('resize', ridisponi)
+    return () => removeEventListener('resize', ridisponi)
+  }, [])
+
+  const alloScorrere = () => {
+    const i = disponi()
+    if (i < 0 || i === attuale.current) return
+    attuale.current = i
+    const v = STILI[i].v
+    vibra.scelta()
+    applicaStile(v)
+    setStile(v)
+  }
+
   return (
     <section className="vetro scheda">
-      <p className="sopratitolo">Stile</p>
-      <div className="stili">
-        {STILI.map((x) => (
-          <button
-            key={x.v}
-            className={'stile-btn' + (x.v === stile ? ' scelto' : '')}
-            onClick={() => {
-              if (x.v === stile) return
-              vibra.scelta()
-              applicaStile(x.v)
-              setStile(x.v)
-            }}
-          >
+      <p className="sopratitolo">Stile · {STILI.find((x) => x.v === stile)?.nome}</p>
+      <div className="carosello" ref={ref} onScroll={alloScorrere}>
+        {STILI.map((x, i) => (
+          <button key={x.v} className={'carta-stile' + (x.v === stile ? ' scelto' : '')} onClick={() => vaiA(i)}>
             <span className={'stile-anteprima anteprima-' + x.v} />
             {x.nome}
           </button>
+        ))}
+      </div>
+      <div className="puntini-stile">
+        {STILI.map((x, i) => (
+          <button key={x.v} className={x.v === stile ? 'on' : ''} aria-label={x.nome} onClick={() => vaiA(i)} />
         ))}
       </div>
     </section>

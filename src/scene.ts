@@ -21,78 +21,6 @@ const svg = (defs: string, corpo: string) =>
 const nota = (x: number, y: number, k: number, o: number) =>
   `<g transform="translate(${x} ${y}) scale(${k})" fill="none" stroke="#ffd79a" stroke-width="1.6" stroke-linecap="round" opacity="${o}"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="#ffd79a"/><circle cx="18" cy="16" r="3" fill="#ffd79a"/></g>`
 
-// ───────── Spazio: una Starship in volo, la Terra sotto, la Luna in alto ─────────
-function spazio() {
-  const r = casuale(7)
-  let stelle = ''
-  for (let i = 0; i < 170; i++) {
-    const x = (r() * W).toFixed(1)
-    const y = (r() * 760).toFixed(1)
-    const g = r()
-    const raggio = g > 0.96 ? 1.8 : g > 0.8 ? 1.1 : 0.6
-    stelle += `<circle cx="${x}" cy="${y}" r="${raggio}" fill="#fff" opacity="${(0.35 + r() * 0.65).toFixed(2)}"/>`
-  }
-  // poche stelle più grandi, con un alone a croce
-  for (const [x, y] of [
-    [62, 120],
-    [210, 70],
-    [355, 300],
-    [40, 470],
-  ]) {
-    stelle += `<g opacity=".9"><circle cx="${x}" cy="${y}" r="5" fill="#bcd7ff" opacity=".25"/><path d="M${x - 7} ${y}h14M${x} ${y - 7}v14" stroke="#fff" stroke-width=".7"/><circle cx="${x}" cy="${y}" r="1.6" fill="#fff"/></g>`
-  }
-
-  let anelli = ''
-  for (let y = -8; y < 110; y += 13) anelli += `<path d="M-14 ${y}h28" stroke="#000" stroke-opacity=".16" stroke-width=".6"/>`
-
-  const nave = `
-  <g transform="translate(262 440) rotate(27) scale(1.3)">
-    <ellipse cx="0" cy="190" rx="30" ry="100" fill="#ff7a2e" opacity=".28" filter="url(#sfoca)"/>
-    <ellipse cx="0" cy="170" rx="12" ry="62" fill="url(#fiamma)"/>
-    <ellipse cx="0" cy="138" rx="5" ry="22" fill="#fffbe9" opacity=".9"/>
-    <path d="M-13 70 L-28 88 L-28 111 L-13 111Z" fill="#23272e" stroke="#4a515b" stroke-width=".6"/>
-    <path d="M13 70 L28 88 L28 111 L13 111Z" fill="#2c3139" stroke="#4a515b" stroke-width=".6"/>
-    <path d="M-11 -24 L-22 -13 L-22 8 L-12 8Z" fill="#23272e" stroke="#4a515b" stroke-width=".6"/>
-    <path d="M11 -24 L22 -13 L22 8 L12 8Z" fill="#2c3139" stroke="#4a515b" stroke-width=".6"/>
-    <g clip-path="url(#sagoma)">
-      <rect x="-14" y="-70" width="28" height="185" fill="url(#acciaio)"/>
-      <rect x="-14" y="-70" width="10" height="185" fill="#14171c" opacity=".93"/>
-      ${anelli}
-      <rect x="3" y="-70" width="2.2" height="185" fill="#fff" opacity=".35"/>
-    </g>
-    <path d="M-12 111 L-9 111 L-7 121 L-14 121Z M-2.5 111 L2.5 111 L4.5 122 L-4.5 122Z M9 111 L12 111 L14 121 L7 121Z" fill="#3a4049"/>
-  </g>`
-
-  const defs = `
-  <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#02030a"/><stop offset=".6" stop-color="#090c24"/><stop offset="1" stop-color="#130b30"/></linearGradient>
-  <radialGradient id="neb1"><stop offset="0" stop-color="#7b4dff" stop-opacity=".38"/><stop offset="1" stop-color="#7b4dff" stop-opacity="0"/></radialGradient>
-  <radialGradient id="neb2"><stop offset="0" stop-color="#1e7bff" stop-opacity=".3"/><stop offset="1" stop-color="#1e7bff" stop-opacity="0"/></radialGradient>
-  <radialGradient id="terra" cx=".62" cy=".08" r=".9"><stop offset="0" stop-color="#5cb4ff"/><stop offset=".35" stop-color="#1f66c4"/><stop offset="1" stop-color="#06173d"/></radialGradient>
-  <radialGradient id="luna" cx=".35" cy=".35" r=".8"><stop offset="0" stop-color="#f1eee6"/><stop offset="1" stop-color="#8d8a84"/></radialGradient>
-  <linearGradient id="acciaio" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3c424b"/><stop offset=".4" stop-color="#c9ced6"/><stop offset=".6" stop-color="#eef1f4"/><stop offset="1" stop-color="#5b626c"/></linearGradient>
-  <linearGradient id="fiamma" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e0"/><stop offset=".2" stop-color="#ffc46b"/><stop offset=".55" stop-color="#ff6a2a" stop-opacity=".6"/><stop offset="1" stop-color="#ff3d00" stop-opacity="0"/></linearGradient>
-  <filter id="sfoca" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="8"/></filter>
-  <clipPath id="sagoma"><path d="M-13 111 L-13 -15 C-13 -40 -6 -58 0 -62 C6 -58 13 -40 13 -15 L13 111Z"/></clipPath>
-  <clipPath id="globo"><circle cx="150" cy="1040" r="370"/></clipPath>`
-
-  const corpo = `
-  <rect width="${W}" height="${H}" fill="url(#cielo)"/>
-  <ellipse cx="300" cy="230" rx="240" ry="160" fill="url(#neb1)"/>
-  <ellipse cx="70" cy="560" rx="200" ry="150" fill="url(#neb2)"/>
-  ${stelle}
-  <circle cx="330" cy="120" r="28" fill="url(#luna)"/>
-  <circle cx="322" cy="112" r="5" fill="#000" opacity=".12"/><circle cx="339" cy="128" r="7" fill="#000" opacity=".1"/><circle cx="326" cy="133" r="3" fill="#000" opacity=".12"/>
-  <circle cx="150" cy="1040" r="378" fill="none" stroke="#6fc3ff" stroke-width="14" opacity=".55" filter="url(#sfoca)"/>
-  <circle cx="150" cy="1040" r="370" fill="url(#terra)"/>
-  <g clip-path="url(#globo)">
-    <path d="M60 700 C110 680 160 700 190 730 C210 760 170 790 120 780 C80 770 40 740 60 700Z" fill="#3f8f5a" opacity=".75"/>
-    <path d="M250 690 C290 690 330 710 340 740 C320 760 280 750 255 730Z" fill="#8a7a4f" opacity=".6"/>
-    <path d="M-20 720 C40 700 90 720 140 712 M180 690 C230 680 280 700 330 694 M20 790 C90 770 170 800 260 780" stroke="#fff" stroke-width="10" stroke-linecap="round" fill="none" opacity=".45"/>
-  </g>
-  ${nave}`
-  return svg(defs, corpo)
-}
-
 // ───────── Musica: un pianoforte a coda in una stanza, di sera, con una lampada accesa ─────────
 function musica() {
   const defs = `
@@ -313,7 +241,7 @@ function mare() {
   return svg(defs, corpo)
 }
 
-export const SCENE: Record<string, () => string> = { spazio, musica, cucina, calcio, mare }
+export const SCENE: Record<string, () => string> = { musica, cucina, calcio, mare }
 
 let pronte = false
 export function preparaScene() {
