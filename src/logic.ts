@@ -41,6 +41,12 @@ export const oggi = () => roma().data
 export const settimanaCorrente = () => lunedi(oggi())
 export const settimanaProssima = () => addGiorni(settimanaCorrente(), 7)
 
+/** Oggi è giornata di mercato: la squadra si cambia anche per la settimana in corso (fino alle 23:59). */
+export const mercatoAperto = (l: { mercato?: string | null }) => !!l.mercato && l.mercato === oggi()
+/** La settimana per cui salvi la squadra adesso: quella in corso nel giorno di mercato, se no la prossima. */
+export const settimanaDaSchierare = (l: { mercato?: string | null }) =>
+  mercatoAperto(l) ? settimanaCorrente() : settimanaProssima()
+
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 export const GIORNI = ['', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
 

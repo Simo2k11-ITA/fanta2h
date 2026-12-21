@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Tilt, vibra } from '../feel'
 import type { Formazione } from '../types'
-import { dataBreve, formazioneDi, settimanaCorrente, settimanaProssima } from '../logic'
+import { dataBreve, formazioneDi, mercatoAperto, settimanaCorrente, settimanaDaSchierare } from '../logic'
 import { Icona, Pallino, Testa, Titolo, useApp } from '../ui'
 
 interface Bozza {
@@ -20,7 +20,9 @@ const uguali = (a: Bozza, b: Formazione | null) =>
 
 export default function Squadra() {
   const { d, api, esegui, toast } = useApp()
-  const prossima = settimanaProssima()
+  // nel giorno di mercato si cambia la squadra della settimana in corso, se no si prepara la prossima
+  const mercato = mercatoAperto(d.lega)
+  const prossima = settimanaDaSchierare(d.lega)
   const salvata = formazioneDi(d, d.me.id, prossima)
   const inCampo = formazioneDi(d, d.me.id, settimanaCorrente())
 
@@ -81,11 +83,17 @@ export default function Squadra() {
 
   return (
     <>
-      <Testa sopra={`Vale da lunedì ${dataBreve(prossima)}`} titolo="Squadra" />
+      <Testa sopra={mercato ? 'Mercato aperto oggi' : `Vale da lunedì ${dataBreve(prossima)}`} titolo="Squadra" />
       <p className="tenue piccolo sotto-titolo">
-        Tocca i prof per schierarli: al massimo {d.lega.budget} crediti, puoi spenderne anche meno. Si blocca domenica alle 23:59.
+        Tocca i prof per schierarli: al massimo {d.lega.budget} crediti, puoi spenderne anche meno.{' '}
+        {mercato ? 'Si blocca stasera alle 23:59.' : 'Si blocca domenica alle 23:59.'}
       </p>
-      {!inCampo && (
+      {mercato ? (
+        <p className="vetro scheda piccolo avviso-squadra">
+          <b>Oggi puoi cambiare la squadra</b>: quella che salvi vale già per questa settimana (da lunedì {dataBreve(prossima)},
+          contando anche gli eventi di oggi) e resta finché non ne fai una nuova.
+        </p>
+      ) : !inCampo && (
         <p className="vetro scheda piccolo avviso-squadra">
           Questa settimana non hai una squadra in campo: quella che salvi conta da <b>lunedì {dataBreve(prossima)}</b>.
           Gli altri la vedranno in classifica da quel giorno.

@@ -12,8 +12,11 @@ create table if not exists lega (
   codice text not null default upper(substr(md5(random()::text), 1, 6)),
   budget int not null default 16 check (budget between 1 and 100),
   titolari int not null default 3 check (titolari between 1 and 8),
-  voti_necessari int not null default 3 check (voti_necessari between 1 and 30)
+  voti_necessari int not null default 3 check (voti_necessari between 1 and 30),
+  -- giornata di mercato: quel giorno si cambia anche la squadra della settimana in corso
+  mercato date
 );
+alter table lega add column if not exists mercato date;
 
 create table if not exists giocatori (
   id uuid primary key default gen_random_uuid(),
@@ -109,6 +112,16 @@ $$;
 create or replace function oggi_roma() returns date
 language sql stable as $$
   select (now() at time zone 'Europe/Rome')::date
+$$;
+
+-- la settimana più vecchia per cui si può ancora salvare la squadra:
+-- la prossima, oppure quella in corso se oggi è giornata di mercato
+create or replace function settimana_aperta() returns date
+language sql stable security definer set search_path = public as $$
+  select case
+    when (select mercato from lega where id = 1) = oggi_roma() then date_trunc('week', oggi_roma())::date
+    else date_trunc('week', oggi_roma())::date + 7
+  end
 $$;
 
 -- ───────────────────────── Login con nome + PIN ─────────────────────────
@@ -287,8 +300,8 @@ create policy "leggi formazioni" on formazioni for select
   using (giocatore_id = mio_id() or (mio_id() is not null and settimana <= oggi_roma()));
 drop policy if exists "scrivi la tua formazione futura" on formazioni;
 create policy "scrivi la tua formazione futura" on formazioni for all
-  using (giocatore_id = mio_id() and settimana > oggi_roma())
-  with check (giocatore_id = mio_id() and settimana > oggi_roma());
+  using (giocatore_id = mio_id() and settimana >= settimana_aperta())
+  with check (giocatore_id = mio_id() and settimana >= settimana_aperta());
 
 drop policy if exists "membri leggono" on eventi;
 create policy "membri leggono" on eventi for select using (mio_id() is not null);
@@ -356,5 +369,11 @@ begin
       and (select count(*) from voti v where v.evento_id = e.id and v.valore = 1)
           > (select count(*) from voti v where v.evento_id = e.id and v.valore = -1);
     insert into migrazioni (nome) values ('approva-solo-presidente');
+  end if;
+
+  -- lunedì 21 dicembre 2026: giornata di mercato, si cambia anche la squadra della settimana in corso
+  if not exists (select 1 from migrazioni where nome = 'mercato-2026-12-21') then
+    update lega set mercato = date '2026-12-21' where id = 1;
+    insert into migrazioni (nome) values ('mercato-2026-12-21');
   end if;
 end $$;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Giocatore, Prof, Regola } from '../types'
-import { FREQUENZE, chiApprova, segno, sonoAdmin } from '../logic'
+import { FREQUENZE, chiApprova, mercatoAperto, oggi, segno, sonoAdmin } from '../logic'
 import { Avatar, Icona, Interruttore, Pallino, Punti, Segmented, Sheet, Stepper, Titolo, useApp } from '../ui'
 import { chiediGiro, fermaGiro, tre, vibra } from '../feel'
 import { STILI, applicaStile, stileAttuale } from '../stile'
@@ -44,6 +44,11 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
             Le segnalazioni di <b>{chiApprova(d)}</b> valgono subito; quelle degli altri valgono solo quando le approva lui. Con 👍/👎 gli dai il tuo parere.
           </li>
           <li>La formazione si blocca la domenica alle 23:59.</li>
+          {mercatoAperto(d.lega) && (
+            <li>
+              <b>Oggi è giornata di mercato</b>: fino alle 23:59 puoi cambiare anche la squadra di questa settimana.
+            </li>
+          )}
         </ul>
         {admin && (
           <button className="bottone piccolo" onClick={() => setImpostazioni(true)}>
@@ -596,9 +601,17 @@ function EditProf({ p, onClose }: { p: Partial<Prof>; onClose: () => void }) {
 function EditLega({ onClose }: { onClose: () => void }) {
   const { d, api, esegui } = useApp()
   const [x, setX] = useState(d.lega)
+  const mercato = mercatoAperto(x)
   const salva = async () =>
     (await esegui(
-      () => api.salvaLega({ nome: x.nome.trim() || 'Fanta2H', budget: x.budget, titolari: x.titolari }),
+      () =>
+        api.salvaLega({
+          nome: x.nome.trim() || 'Fanta2H',
+          budget: x.budget,
+          titolari: x.titolari,
+          // la colonna mercato si manda solo se è cambiata (un database non aggiornato non ce l'ha)
+          ...(mercato !== mercatoAperto(d.lega) ? { mercato: x.mercato ?? null } : {}),
+        }),
       'Impostazioni salvate',
     )) && onClose()
   return (
@@ -627,6 +640,13 @@ function EditLega({ onClose }: { onClose: () => void }) {
             <small>Più 1 riserva</small>
           </span>
           <Stepper value={x.titolari} onChange={(n) => setX({ ...x, titolari: n })} min={1} max={8} />
+        </div>
+        <div className="riga">
+          <span className="riga-testo">
+            <strong>Mercato aperto oggi</strong>
+            <small>Fino alle 23:59 tutti possono cambiare la squadra di questa settimana</small>
+          </span>
+          <Interruttore on={mercato} onChange={(v) => setX({ ...x, mercato: v ? oggi() : null })} />
         </div>
       </div>
       <p className="tenue piccolo">

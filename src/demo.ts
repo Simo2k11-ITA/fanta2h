@@ -1,7 +1,7 @@
 // Modalità demo: tutto nel browser (localStorage), con dati INVENTATI.
 // Serve solo per provare l'app in locale quando il database non è configurato.
 import type { Api, Dati, Evento, Formazione, Giocatore, Lega, Prof, Regola, Slot, Voto } from './types'
-import { addGiorni, lunedi, oggi, roma, settimanaCorrente } from './logic'
+import { addGiorni, lunedi, oggi, roma, settimanaCorrente, settimanaProssima } from './logic'
 
 const CHIAVE = 'fanta2h-demo'
 export const CODICE_DEMO = 'DEMO42'
@@ -174,11 +174,12 @@ export function creaDemo(): Api {
     async salvaFormazione(f) {
       await pausa()
       const me = io()
-      if (f.settimana <= oggi()) throw new Error('Questa settimana è già bloccata')
+      const aperta = s.lega.mercato === oggi() ? settimanaCorrente() : settimanaProssima()
+      if (f.settimana < aperta) throw new Error('Questa settimana è già bloccata')
       if (lunedi(f.settimana) !== f.settimana) throw new Error('La settimana deve iniziare di lunedì')
       const costo = [...f.titolari, f.riserva].filter(Boolean).reduce((t, id) => t + (s.prof.find((p) => p.id === id)?.costo ?? 0), 0)
       if (costo > s.lega.budget) throw new Error(`Sfori il budget: ${costo} crediti su ${s.lega.budget}`)
-      s.formazioni = s.formazioni.filter((x) => !(x.giocatore_id === me.id && x.settimana === f.settimana))
+      s.formazioni = s.formazioni.filter((x) => !(x.giocatore_id === me.id && x.settimana >= f.settimana))
       s.formazioni.push({ ...f, giocatore_id: me.id })
       salva()
     },

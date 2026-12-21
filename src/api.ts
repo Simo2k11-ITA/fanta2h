@@ -46,6 +46,14 @@ function creaSupabase(url: string, key: string): Api {
     return r
   }
 
+  // idem per la giornata di mercato (colonna lega.mercato)
+  async function caricaLega() {
+    const r = await sb.from('lega').select('nome,codice,budget,titolari,voti_necessari,mercato').eq('id', 1).single()
+    if (r.error && /mercato/.test(r.error.message))
+      return sb.from('lega').select('nome,codice,budget,titolari,voti_necessari').eq('id', 1).single()
+    return r
+  }
+
   async function utente() {
     const { data } = await sb.auth.getSession()
     return data.session?.user ?? null
@@ -102,7 +110,7 @@ function creaSupabase(url: string, key: string): Api {
     async carica() {
       const u = await utente()
       const [lega, giocatori, prof, regole, orario, formazioni, eventi, voti, pronte] = await Promise.all([
-        sb.from('lega').select('nome,codice,budget,titolari,voti_necessari').eq('id', 1).single(),
+        caricaLega(),
         caricaGiocatori(),
         sb.from('prof').select('*').order('ordine').order('alias'),
         sb.from('regole').select('*').order('punti', { ascending: false }),
@@ -148,6 +156,8 @@ function creaSupabase(url: string, key: string): Api {
 
     async salvaFormazione(f) {
       check(await sb.from('formazioni').upsert({ ...f, giocatore_id: mioId }))
+      // quella appena salvata è la più recente: via eventuali squadre già fatte per le settimane dopo
+      check(await sb.from('formazioni').delete().eq('giocatore_id', mioId).gt('settimana', f.settimana))
     },
     async segnala(prof_id, regola_id, nota) {
       check(await sb.from('eventi').insert({ prof_id, regola_id, nota, autore: mioId }))

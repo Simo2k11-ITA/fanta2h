@@ -8,6 +8,8 @@ export interface Lega {
   budget: number
   titolari: number
   voti_necessari: number
+  /** Giornata di mercato ('YYYY-MM-DD'): in quel giorno si cambia anche la squadra della settimana in corso. */
+  mercato?: string | null
 }
 
 export interface Giocatore {
