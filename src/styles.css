@@ -2235,7 +2235,7 @@ html[data-stile='mare'] body::before {
   animation: none;
 }
 
-/* Spazio e Musica: sempre scuri, anche se l'iPhone è in modalità chiara */
+/* Starship e Musica: sempre scuri, anche se l'iPhone è in modalità chiara */
 html[data-stile='spazio'],
 html[data-stile='musica'] {
   color-scheme: dark;
@@ -2254,12 +2254,15 @@ html[data-stile='spazio'] {
   --accento: #7a78ff;
   --accento-2: #ff8a3d;
   --accento-testo: #c9c8ff;
-  --fondo: #05061a;
+  --fondo: #0b1430;
   --vetro: rgba(18, 20, 44, 0.55);
   --vetro-forte: rgba(26, 28, 58, 0.88);
 }
+/* Starship: la foto del lancio, con un velo scuro in alto e in basso per i testi */
 html[data-stile='spazio'] body::before {
-  background: #05061a var(--scena-spazio, none) center 70% / cover no-repeat;
+  background:
+    linear-gradient(rgba(5, 10, 30, 0.45), rgba(5, 10, 30, 0) 35%, rgba(5, 10, 30, 0) 70%, rgba(5, 10, 30, 0.5)),
+    #6f93bd url('./assets/starship.jpg') 55% 40% / cover no-repeat;
 }
 html[data-stile='musica'] {
   --accento: #e0a458;
@@ -2318,37 +2321,92 @@ html[data-stile='mare'] body::before {
   }
 }
 
-/* scelta dello stile nel profilo */
-.stili {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  margin-top: 10px;
+/* scelta dello stile nel profilo: un carosello di "schermi" che si scorre col dito.
+   Quello al centro è lo stile scelto: lo sfondo dell'app cambia mentre scorri. */
+.carosello {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin: 10px -18px 0;
+  padding: 14px calc(50% - 62px) 10px;
+  perspective: 600px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
-.stile-btn {
+.carosello::-webkit-scrollbar {
+  display: none;
+}
+.carta-stile {
+  flex: 0 0 124px;
+  scroll-snap-align: center;
   display: grid;
+  gap: 8px;
   justify-items: center;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--t2);
-  transition: transform 0.35s cubic-bezier(0.3, 1.7, 0.5, 1);
+  transform: scale(var(--k, 0.82)) rotateY(var(--giro, 0deg));
+  opacity: var(--o, 0.6);
+  transition: color 0.2s;
+  will-change: transform;
 }
-.stile-btn:active {
-  transform: scale(0.92);
-}
-.stile-btn.scelto {
+.carta-stile.scelto {
   color: var(--t1);
 }
 .stile-anteprima {
+  position: relative;
   width: 100%;
-  aspect-ratio: 1;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px var(--linea);
-  transition: box-shadow 0.2s;
+  aspect-ratio: 9 / 16;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--linea), 0 8px 24px rgba(0, 0, 0, 0.22);
+  transition: box-shadow 0.25s;
 }
-.stile-btn.scelto .stile-anteprima {
-  box-shadow: 0 0 0 2.5px var(--fondo), 0 0 0 4.5px var(--accento);
+/* finto schermo: due righe "vetro" sopra lo sfondo, per capire come sarà l'app */
+.stile-anteprima::before,
+.stile-anteprima::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.4);
+}
+.stile-anteprima::before {
+  top: 14px;
+  height: 20px;
+}
+.stile-anteprima::after {
+  top: 40px;
+  height: 12px;
+  right: 40px;
+}
+.carta-stile.scelto .stile-anteprima {
+  box-shadow: 0 0 0 2.5px var(--fondo), 0 0 0 4.5px var(--accento), 0 12px 30px rgba(0, 0, 0, 0.3);
+}
+.puntini-stile {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.puntini-stile button {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--t3);
+  transition: width 0.3s, background 0.3s;
+}
+.puntini-stile button.on {
+  width: 18px;
+  background: var(--accento);
 }
 .anteprima-vetro {
   background:
@@ -2357,7 +2415,7 @@ html[data-stile='mare'] body::before {
     radial-gradient(70% 60% at 60% 95%, rgba(48, 209, 88, 0.6), transparent 70%), #8e8cf0;
 }
 .anteprima-pellicola {
-  background: #000 var(--sfondo-pellicola, none) 20% 0 / 260% auto no-repeat;
+  background: #000 var(--sfondo-pellicola, none) 0 0 / cover no-repeat;
   image-rendering: pixelated;
 }
 .anteprima-tramonto {
@@ -2373,17 +2431,17 @@ html[data-stile='mare'] body::before {
     radial-gradient(70% 60% at 60% 95%, rgba(52, 199, 89, 0.7), transparent 70%), #3cc4b0;
 }
 .anteprima-spazio {
-  background: var(--scena-spazio, none) 60% 52% / 200% auto no-repeat;
+  background: #6f93bd url('./assets/starship.jpg') 55% 40% / cover no-repeat;
 }
 .anteprima-musica {
-  background: var(--scena-musica, none) 58% 86% / 150% auto no-repeat;
+  background: var(--scena-musica, none) center bottom / cover no-repeat;
 }
 .anteprima-cucina {
-  background: var(--scena-cucina, none) 40% 72% / 200% auto no-repeat;
+  background: var(--scena-cucina, none) center bottom / cover no-repeat;
 }
 .anteprima-calcio {
-  background: var(--scena-calcio, none) 50% 58% / 200% auto no-repeat;
+  background: var(--scena-calcio, none) center bottom / cover no-repeat;
 }
 .anteprima-mare {
-  background: var(--scena-mare, none) 50% 70% / 200% auto no-repeat;
+  background: var(--scena-mare, none) center bottom / cover no-repeat;
 }
