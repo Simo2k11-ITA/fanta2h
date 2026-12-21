@@ -191,19 +191,7 @@ function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
       </main>
 
       <nav className="tabbar">
-        <div className="tabbar-vetro vetro">
-          {TABS.map((t) => (
-            <TabBtn
-              key={t.id}
-              t={t}
-              attivo={tab === t.id}
-              onClick={() => {
-                if (tab !== t.id) vibra.tocco()
-                setTab(t.id)
-              }}
-            />
-          ))}
-        </div>
+        <BarraSchede tab={tab} onScegli={setTab} />
         <button
           className="fab"
           onClick={() => {
@@ -267,11 +255,79 @@ function Principale({ api, onEsci }: { api: Api; onEsci: () => void }) {
   )
 }
 
-function TabBtn({ t, attivo, onClick }: { t: { id: Tab; label: string }; attivo: boolean; onClick: () => void }) {
+// Barra delle schede come il "liquid glass" di iOS: si tocca una scheda, oppure si trascina
+// la lente di vetro col dito fino alla scheda che vuoi (a ogni scheda attraversata un colpetto).
+const BORDO = 4 // spazio tra la lente e il bordo della barra: uguale sopra, sotto e ai lati
+
+function BarraSchede({ tab, onScegli }: { tab: Tab; onScegli: (t: Tab) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const gesto = useRef<{ x0: number; id: number; via: boolean; sotto: number } | null>(null)
+  const appenaTrascinato = useRef(false)
+  const [pos, setPos] = useState<number | null>(null) // dove sta la lente mentre la trascini (anche a metà)
+  const i = Math.max(0, TABS.findIndex((t) => t.id === tab))
+  const sotto = pos === null ? i : Math.round(pos)
+
+  const posizione = (x: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    const w = (r.width - 2 * BORDO) / TABS.length
+    return Math.min(TABS.length - 1, Math.max(0, (x - r.left - BORDO - w / 2) / w))
+  }
+  const fine = (sceglie: boolean) => {
+    const g = gesto.current
+    gesto.current = null
+    if (!g?.via) return
+    appenaTrascinato.current = true // il "click" che segue il trascinamento non conta
+    setTimeout(() => (appenaTrascinato.current = false), 120)
+    setPos(null)
+    if (sceglie && TABS[g.sotto].id !== tab) onScegli(TABS[g.sotto].id)
+  }
+
   return (
-    <button className={'tab' + (attivo ? ' attivo' : '')} onClick={onClick}>
-      <Icona n={t.id} size={24} fill={attivo && t.id !== 'classifica'} />
-      <span>{t.label}</span>
-    </button>
+    <div
+      ref={ref}
+      className={'tabbar-vetro vetro' + (pos !== null ? ' trascina' : '')}
+      style={{ ['--n' as string]: TABS.length, ['--i' as string]: pos ?? i }}
+      onPointerDown={(e) => {
+        gesto.current = { x0: e.clientX, id: e.pointerId, via: false, sotto: i }
+      }}
+      onPointerMove={(e) => {
+        const g = gesto.current
+        if (!g || g.id !== e.pointerId) return
+        if (!g.via) {
+          if (Math.abs(e.clientX - g.x0) < 8) return
+          g.via = true
+          try {
+            ref.current!.setPointerCapture(e.pointerId)
+          } catch {
+            /* niente */
+          }
+          vibra.tocco()
+        }
+        const p = posizione(e.clientX)
+        if (Math.round(p) !== g.sotto) {
+          g.sotto = Math.round(p)
+          vibra.tocco()
+        }
+        setPos(p)
+      }}
+      onPointerUp={() => fine(true)}
+      onPointerCancel={() => fine(false)}
+    >
+      <span className="tab-lente" />
+      {TABS.map((t, k) => (
+        <button
+          key={t.id}
+          className={'tab' + (k === sotto ? ' attivo' : '')}
+          onClick={() => {
+            if (appenaTrascinato.current) return
+            if (tab !== t.id) vibra.tocco()
+            onScegli(t.id)
+          }}
+        >
+          <Icona n={t.id} size={24} fill={k === sotto} />
+          <span>{t.label}</span>
+        </button>
+      ))}
+    </div>
   )
 }

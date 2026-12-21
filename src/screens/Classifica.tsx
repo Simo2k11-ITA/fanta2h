@@ -5,6 +5,7 @@ import {
 } from '../logic'
 import { Avatar, Icona, Pallino, Punti, Segmented, Testa, Titolo, Vuoto, useApp } from '../ui'
 import { vibra } from '../feel'
+import Podio, { podioAperto } from './Podio'
 
 const MEDAGLIE = ['🥇', '🥈', '🥉']
 
@@ -54,6 +55,8 @@ export default function Classifica() {
           </button>
         </div>
       )}
+
+      {vista === 'settimana' && sett === corrente && podioAperto(d) && <Podio />}
 
       <div className="vetro lista">
         {righe.map((r, i) => {

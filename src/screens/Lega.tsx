@@ -29,9 +29,11 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
 
       <AppAndroid />
 
-      <SceltaStile />
+      <Titolo>Impostazioni</Titolo>
 
       <Effetto3D />
+
+      <SceltaStile />
 
       {admin && <Invito />}
 
@@ -262,10 +264,13 @@ function Effetto3D() {
   const [on, setOn] = useState(tre.attivo())
   return (
     <div className="vetro lista">
-      <div className="riga">
+      <div className="riga impostazione">
+        <span className={'icona-impostazione' + (on ? ' accesa' : '')}>
+          <Icona n="cubo" size={20} />
+        </span>
         <span className="riga-testo">
           <strong>Effetto 3D</strong>
-          <small>Le schede si inclinano col telefono e col dito</small>
+          <small>{on ? 'Le schede si inclinano col telefono e col dito' : 'Spento: le schede restano ferme'}</small>
         </span>
         <Interruttore
           on={on}

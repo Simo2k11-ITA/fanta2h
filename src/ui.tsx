@@ -34,8 +34,9 @@ const P: Record<string, ReactNode> = {
   ),
   classifica: (
     <>
-      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" />
-      <path d="M7 6H4.5v1.5A3 3 0 0 0 7.4 10.5M17 6h2.5v1.5a3 3 0 0 1-2.9 3" />
+      <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+      {/* base e manici: sempre linee, anche nell'icona piena */}
+      <path d="M8 21h8M12 15v6M7 6H4.5v1.5A3 3 0 0 0 7.4 10.5M17 6h2.5v1.5a3 3 0 0 1-2.9 3" fill="none" strokeWidth={1.9} />
     </>
   ),
   lega: (
@@ -48,6 +49,12 @@ const P: Record<string, ReactNode> = {
   chiudi: <path d="M6 6l12 12M18 6 6 18" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
   avanti: <path d="m9 5 7 7-7 7" />,
+  cubo: (
+    <>
+      <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z" />
+      <path d="M4 7.5 12 12l8-4.5M12 12v9" />
+    </>
+  ),
   scarica: <path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M5 20h14" />,
   indietro: <path d="m15 5-7 7 7 7" />,
   su: <path d="M7 14l5-5 5 5" />,
@@ -245,14 +252,21 @@ export function Stepper({ value, onChange, min = -999, max = 999, passo = 1, for
   )
 }
 
+// Safari (iPhone) ha l'interruttore nativo <input switch>, con la sua vibrazione; gli altri browser
+// (Android) mostrerebbero una vecchia casella: lì lo disegniamo noi, nello stesso stile.
+const switchNativo = typeof HTMLInputElement !== 'undefined' && 'switch' in HTMLInputElement.prototype
+
 export function Interruttore({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
-    // interruttore nativo di iOS: ha già la sua vibrazione
     <input
       type="checkbox"
-      className="interruttore"
+      role="switch"
+      className={'interruttore' + (switchNativo ? '' : ' disegnato')}
       checked={on}
-      onChange={(e) => onChange(e.target.checked)}
+      onChange={(e) => {
+        if (!switchNativo) vibra.scelta()
+        onChange(e.target.checked)
+      }}
       {...({ switch: '' } as Record<string, string>)}
     />
   )

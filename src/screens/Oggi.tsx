@@ -5,11 +5,20 @@ import {
 } from '../logic'
 import { Icona, Pallino, Testa, Titolo, Vuoto, useApp } from '../ui'
 import EventoCard from './Evento'
+import Podio, { podioAperto } from './Podio'
 import { Conta, Tilt, chiediGiro, giroPronto, serveConsenso, tre, vibra } from '../feel'
+
+const CHIAVE_COMPATTI = 'fanta2h-eventi-compatti'
 
 export default function Oggi() {
   const { d, segnala } = useApp()
   const [quanti, setQuanti] = useState(15)
+  const [compatti, setCompatti] = useState(() => localStorage.getItem(CHIAVE_COMPATTI) === '1')
+  const cambiaCompatti = () => {
+    vibra.tocco()
+    localStorage.setItem(CHIAVE_COMPATTI, compatti ? '0' : '1')
+    setCompatti(!compatti)
+  }
   const [chiedi3d, setChiedi3d] = useState(() => tre.attivo() && serveConsenso() && !giroPronto())
   const r = roma()
   const contati = useMemo(() => eventiContati(d), [d])
@@ -32,6 +41,8 @@ export default function Oggi() {
   return (
     <>
       <Testa sopra={`${GIORNI[r.wd]} ${dataBreve(r.data)}`} titolo={`Ciao, ${primoNome(d.me.nome)}`} />
+
+      {podioAperto(d) && <Podio />}
 
       <Tilt className="vetro scheda eroe" giroscopio>
         <div>
@@ -121,9 +132,39 @@ export default function Oggi() {
         </>
       )}
 
-      <Titolo>Ultimi eventi</Titolo>
+      <Titolo
+        destra={
+          altri.length > 0 && (
+            <button className="titolo-azione" onClick={cambiaCompatti} aria-expanded={!compatti}>
+              {compatti ? 'Mostra' : 'Compatta'}
+              <Icona n={compatti ? 'giu' : 'su'} size={15} />
+            </button>
+          )
+        }
+      >
+        Ultimi eventi
+      </Titolo>
       {altri.length === 0 ? (
         <Vuoto icona="orologio" titolo="Ancora niente" testo="Quando un prof combina qualcosa, tocca + e segnalalo." />
+      ) : compatti ? (
+        // compattati: una riga sola, con quanti sono e l'ultimo
+        <button className="vetro scheda eventi-compatti" onClick={cambiaCompatti}>
+          <span className="pila-pallini">
+            {[...new Set(altri.map((e) => e.prof_id))].slice(0, 3).map((id) => (
+              <Pallino key={id} p={d.prof.find((p) => p.id === id)} size={30} />
+            ))}
+          </span>
+          <span className="riga-testo">
+            <strong>
+              {altri.length} event{altri.length === 1 ? 'o' : 'i'}
+            </strong>
+            <small>
+              Ultimo: {d.prof.find((p) => p.id === altri[0].prof_id)?.alias} ·{' '}
+              {d.regole.find((x) => x.id === altri[0].regola_id)?.nome}
+            </small>
+          </span>
+          <Icona n="giu" size={18} className="tenue" />
+        </button>
       ) : (
         <>
           {altri.slice(0, quanti).map((e) => (

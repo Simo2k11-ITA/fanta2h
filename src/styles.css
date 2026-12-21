@@ -518,6 +518,61 @@ a.bottone {
   cursor: pointer;
 }
 
+/* Android e browser senza interruttore nativo: lo stesso interruttore, disegnato.
+   Premuto, il pomello si allunga e diventa una lente di vetro, come su iPhone. */
+.interruttore.disegnato {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 52px;
+  height: 32px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--t1) 14%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--t1) 8%, transparent);
+  transition: background 0.25s ease;
+  outline: none;
+}
+
+.interruttore.disegnato::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: 99px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16), 0 1px 1px rgba(0, 0, 0, 0.1);
+  transition: left 0.38s cubic-bezier(0.3, 1.45, 0.5, 1), width 0.28s cubic-bezier(0.3, 1.45, 0.5, 1), background 0.2s,
+    box-shadow 0.2s, transform 0.28s cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+
+.interruttore.disegnato:checked {
+  background: var(--verde);
+}
+
+.interruttore.disegnato:checked::before {
+  left: 22px;
+}
+
+.interruttore.disegnato:active::before {
+  width: 37px;
+  transform: scale(1.12);
+  background: rgba(255, 255, 255, 0.55);
+  -webkit-backdrop-filter: blur(2px) saturate(1.8);
+  backdrop-filter: blur(2px) saturate(1.8);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.interruttore.disegnato:checked:active::before {
+  left: 13px;
+}
+
+.interruttore.disegnato:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 2px;
+}
+
 /* ───────── Liste ───────── */
 
 .lista {
@@ -725,19 +780,48 @@ button.riga:active:not(:disabled) {
 
 .tabbar-vetro {
   pointer-events: auto;
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   flex: 1;
   max-width: 340px;
   height: 66px;
-  padding: 0 6px;
+  padding: 4px; /* = BORDO in App.tsx: stessa distanza dal bordo sopra, sotto e ai lati */
   border-radius: 99px;
   background: color-mix(in srgb, var(--vetro) 85%, transparent);
+  touch-action: none; /* il dito trascina la lente, non la pagina */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* la "lente" sotto la scheda scelta: scivola con una molla; trascinata diventa vetro vero */
+.tab-lente {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n));
+  translate: calc(100% * var(--i)) 0;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accento) 13%, transparent);
+  pointer-events: none;
+  transition: translate 0.42s cubic-bezier(0.3, 1.35, 0.5, 1), scale 0.3s cubic-bezier(0.3, 1.6, 0.5, 1),
+    background 0.25s, box-shadow 0.25s;
+}
+
+.tabbar-vetro.trascina .tab-lente {
+  transition: scale 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.25s, box-shadow 0.25s;
+  scale: 1.1 1.16;
+  background: color-mix(in srgb, #fff 42%, transparent);
+  -webkit-backdrop-filter: blur(3px) saturate(1.9) brightness(1.08);
+  backdrop-filter: blur(3px) saturate(1.9) brightness(1.08);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 3px rgba(0, 0, 0, 0.06),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.6);
 }
 
 .tab {
+  position: relative;
   flex: 1;
-  height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -752,7 +836,6 @@ button.riga:active:not(:disabled) {
 
 .tab.attivo {
   color: var(--accento-testo, var(--accento));
-  background: color-mix(in srgb, var(--accento) 12%, transparent);
 }
 
 .fab {
@@ -2448,4 +2531,221 @@ html[data-stile='mare'] body::before {
 }
 .anteprima-mare {
   background: var(--scena-mare, none) center bottom / cover no-repeat;
+}
+
+/* ───────── Titoli con un'azione a destra (es. Compatta) ───────── */
+
+.titolo-azione {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 4px 6px 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accento-testo, var(--accento));
+  transition: transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1), opacity 0.15s;
+}
+
+.titolo-azione:active {
+  transform: scale(0.92);
+  opacity: 0.7;
+}
+
+/* ───────── Ultimi eventi compattati ───────── */
+
+.eventi-compatti {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 18px;
+  animation: appare 0.25s ease-out;
+}
+
+.pila-pallini {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.pila-pallini .pallino + .pallino {
+  margin-left: -10px;
+  outline: 2px solid var(--vetro-forte);
+}
+
+/* ───────── Impostazioni ───────── */
+
+.riga.impostazione {
+  min-height: 66px;
+}
+
+.icona-impostazione {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(150deg, #8e8e93, #636366);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12);
+  transition: background 0.3s, transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.icona-impostazione.accesa {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accento) 75%, #fff), var(--accento) 50%, var(--accento-2));
+  transform: rotate(-8deg);
+}
+
+/* ───────── Podio della settimana ───────── */
+
+.podio {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(160deg, color-mix(in srgb, #ffd60a 22%, var(--vetro)), color-mix(in srgb, var(--accento-2) 16%, var(--vetro)));
+  animation: podio-entra 0.6s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+@keyframes podio-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+
+.podio-titolo {
+  margin: 2px 0 14px;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.podio-gradini {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.gradino {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gradino strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.gradino small {
+  color: var(--t2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gradino .avatar {
+  margin-bottom: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.gradino.io strong {
+  color: var(--accento-testo, var(--accento));
+}
+
+.corona {
+  font-size: 24px;
+  line-height: 1;
+  margin-bottom: -2px;
+  animation: corona 2.4s ease-in-out infinite;
+}
+
+@keyframes corona {
+  50% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+}
+
+.blocco {
+  width: 100%;
+  margin-top: 6px;
+  border-radius: 14px 14px 6px 6px;
+  display: grid;
+  place-items: start center;
+  padding-top: 8px;
+  font-size: 26px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 -4px 10px rgba(0, 0, 0, 0.12), 0 6px 16px rgba(0, 0, 0, 0.12);
+  transform-origin: bottom;
+  animation: sale 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.g1 .blocco {
+  height: 96px;
+  background: linear-gradient(160deg, #ffe066, #f5b700 55%, #d99400);
+  animation-delay: 0.35s;
+}
+
+.g2 .blocco {
+  height: 70px;
+  background: linear-gradient(160deg, #eef0f5, #b8bfcc 55%, #98a0ae);
+  animation-delay: 0.15s;
+}
+
+.g3 .blocco {
+  height: 52px;
+  background: linear-gradient(160deg, #f3c39a, #cd8a52 55%, #a9693a);
+}
+
+@keyframes sale {
+  from {
+    transform: scaleY(0.1);
+    opacity: 0;
+  }
+}
+
+.coriandoli {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.coriandoli i {
+  position: absolute;
+  top: -12px;
+  width: 7px;
+  height: 11px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: cade 2.6s cubic-bezier(0.25, 0.6, 0.45, 1) forwards;
+}
+
+@keyframes cade {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--via), 330px) rotate(var(--giro));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coriandoli {
+    display: none;
+  }
 }
