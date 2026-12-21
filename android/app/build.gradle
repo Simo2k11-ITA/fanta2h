@@ -18,8 +18,8 @@ android {
         targetSdk 35
         // Il guscio cambia di rado: le novità arrivano dal sito. Se lo cambi, aumenta entrambi
         // e aggiorna ULTIMA_VERSIONE_ANDROID in src/piattaforma.ts.
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
 
     buildFeatures {
@@ -44,8 +44,18 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    // prova di avvio dell'app su un Android simulato (./gradlew testDebugUnitTest)
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 }

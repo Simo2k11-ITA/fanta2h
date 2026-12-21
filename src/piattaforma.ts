@@ -3,7 +3,7 @@
 // ("Fanta2H-Android/<versione>") e offre il ponte window.Fanta2HAndroid.
 
 /** La versione del guscio Android pubblicata in public/fanta2h.apk (= versionCode in android/app/build.gradle). */
-export const ULTIMA_VERSIONE_ANDROID = 1
+export const ULTIMA_VERSIONE_ANDROID = 2
 export const LINK_APK = `${import.meta.env.BASE_URL}fanta2h.apk`
 
 declare global {

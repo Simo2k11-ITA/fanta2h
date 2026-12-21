@@ -59,7 +59,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle stato) {
         super.onCreate(stato);
-        schermoIntero();
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
@@ -86,6 +85,7 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         radice.setOnApplyWindowInsetsListener(this::bordi);
         setContentView(radice);
+        schermoIntero(); // dopo setContentView: prima la finestra non esiste ancora (Android 11+ si chiudeva)
 
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
