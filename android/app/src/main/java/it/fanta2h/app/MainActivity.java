@@ -12,12 +12,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -25,9 +27,15 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.Collections;
 import java.util.Locale;
@@ -60,11 +68,26 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle stato) {
         super.onCreate(stato);
 
+        // l'ultima volta si è chiusa per un errore: lo mostra (prima di rifare quello che l'ha fatta chiudere)
+        File errore = new File(getFilesDir(), App.FILE_ERRORE);
+        if (errore.exists()) {
+            mostraErrore(errore);
+            return;
+        }
+
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
 
-        web = new WebView(this);
+        try {
+            web = new WebView(this);
+        } catch (Exception e) {
+            // "Android System WebView" mancante, disattivato o in aggiornamento
+            App.salvaErrore(this, "Non riesco ad avviare il motore web (Android System WebView): "
+                    + "aggiornalo o riattivalo dal Play Store.\n\n" + Log.getStackTraceString(e));
+            recreate();
+            return;
+        }
         web.setBackgroundColor(Color.TRANSPARENT); // sotto c'è il colore del tema: niente lampo bianco
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
@@ -93,6 +116,69 @@ public class MainActivity extends Activity {
         }
 
         if (stato == null || web.restoreState(stato) == null) apri(linkDa(getIntent()));
+    }
+
+    // ───────── l'ultimo errore, da mandare a chi sistema l'app ─────────
+
+    private void mostraErrore(File f) {
+        String testo;
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+            testo = b.toString("UTF-8");
+        } catch (Exception e) {
+            testo = "Errore sconosciuto";
+        }
+        final String dettagli = testo;
+        float d = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20 * d);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, pad, pad, pad);
+        col.setFitsSystemWindows(true);
+
+        TextView titolo = new TextView(this);
+        titolo.setText("L'app si è chiusa per un errore");
+        titolo.setTextSize(22);
+        col.addView(titolo);
+
+        TextView spiega = new TextView(this);
+        spiega.setText("Tocca «Condividi l'errore» e mandalo a chi sistema Fanta2H. Poi tocca «Riapri».");
+        spiega.setPadding(0, pad / 2, 0, pad / 2);
+        col.addView(spiega);
+
+        Button condividi = new Button(this);
+        condividi.setText("Condividi l'errore");
+        condividi.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_TEXT, dettagli);
+            startActivity(Intent.createChooser(i, null));
+        });
+        col.addView(condividi);
+
+        Button riapri = new Button(this);
+        riapri.setText("Riapri");
+        riapri.setOnClickListener(v -> {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            recreate();
+        });
+        col.addView(riapri);
+
+        TextView testoErrore = new TextView(this);
+        testoErrore.setText(dettagli);
+        testoErrore.setTextIsSelectable(true);
+        testoErrore.setTextSize(12);
+        testoErrore.setTypeface(android.graphics.Typeface.MONOSPACE);
+        testoErrore.setPadding(0, pad, 0, 0);
+        ScrollView scorri = new ScrollView(this);
+        scorri.addView(testoErrore);
+        col.addView(scorri, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        setContentView(col);
     }
 
     // ───────── schermo: il sito disegna anche sotto le barre, come su iPhone ─────────
@@ -181,6 +267,10 @@ public class MainActivity extends Activity {
     }
 
     private void indietro() {
+        if (web == null) {
+            finish();
+            return;
+        }
         // prima chiude un foglio aperto nel sito (profilo, segnalazione…), poi torna indietro, poi esce
         web.evaluateJavascript("(window.fanta2hIndietro&&window.fanta2hIndietro())?1:0", r -> {
             if ("1".equals(r)) return;
@@ -199,7 +289,7 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         Uri u = i.getData();
-        if (u != null && nostro(u)) apri(u.toString());
+        if (web != null && u != null && nostro(u)) apri(u.toString());
     }
 
     private void esterno(Uri u) {
@@ -238,6 +328,21 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
             if (r.isForMainFrame()) mostraErrore();
+        }
+
+        /** Il motore web si è chiuso: senza questo si chiuderebbe tutta l'app. */
+        @Override
+        @android.annotation.TargetApi(26) // Android la chiama solo dalla 8.0 in su
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            App.salvaErrore(MainActivity.this, "Il motore web si è chiuso"
+                    + (d.didCrash() ? " per un errore." : " (memoria del telefono piena)."));
+            if (web != null) {
+                ((android.view.ViewGroup) web.getParent()).removeView(web);
+                web.destroy();
+                web = null;
+            }
+            recreate();
+            return true;
         }
 
         @Override
@@ -307,6 +412,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (web == null) return;
         web.onPause();
         inPausaDa = SystemClock.elapsedRealtime();
         CookieManager.getInstance().flush();
@@ -315,6 +421,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (web == null) return;
         web.onResume();
         if (inPausaDa > 0 && SystemClock.elapsedRealtime() - inPausaDa > RICARICA_DOPO_MS) {
             pulisciStoria = true;
@@ -329,12 +436,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        if (web != null) web.saveState(out);
     }
 
     @Override
     protected void onDestroy() {
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 }

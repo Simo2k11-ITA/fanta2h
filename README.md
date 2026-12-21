@@ -45,7 +45,7 @@ Va ricostruita solo se cambia il guscio (icona, nome, permessi…):
 2. Aumenta `versionCode` in `android/app/build.gradle` e `ULTIMA_VERSIONE_ANDROID` in `src/piattaforma.ts` (chi ha la versione vecchia vede "Aggiorna l'app").
 3. `./android/costruisci.sh` (serve l'Android SDK) → scrive `public/fanta2h.apk`, poi pubblica.
 
-Prima di pubblicare un APK nuovo: `cd android && ./gradlew testDebugUnitTest` apre l'app su un Android simulato (versioni da 7 a 15) e controlla che non si chiuda.
+Prima di pubblicare un APK nuovo: `cd android && ./gradlew testDebugUnitTest` apre l'app su un Android simulato (versioni da 7 a 17) e controlla che non si chiuda.
 
 ## Sviluppo
 

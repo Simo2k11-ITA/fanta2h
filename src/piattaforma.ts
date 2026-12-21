@@ -3,8 +3,10 @@
 // ("Fanta2H-Android/<versione>") e offre il ponte window.Fanta2HAndroid.
 
 /** La versione del guscio Android pubblicata in public/fanta2h.apk (= versionCode in android/app/build.gradle). */
-export const ULTIMA_VERSIONE_ANDROID = 2
-export const LINK_APK = `${import.meta.env.BASE_URL}fanta2h.apk`
+export const ULTIMA_VERSIONE_ANDROID = 3
+// ?v= e il nome con la versione: il telefono non riusa il file vecchio (dalla cache o dai Download)
+export const LINK_APK = `${import.meta.env.BASE_URL}fanta2h.apk?v=${ULTIMA_VERSIONE_ANDROID}`
+export const NOME_APK = `Fanta2H-${ULTIMA_VERSIONE_ANDROID}.apk`
 
 declare global {
   interface Window {

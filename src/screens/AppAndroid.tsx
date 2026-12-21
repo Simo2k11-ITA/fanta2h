@@ -1,5 +1,5 @@
 import { Icona } from '../ui'
-import { LINK_APK, ULTIMA_VERSIONE_ANDROID, androidNelBrowser, appAndroid, versioneAndroid } from '../piattaforma'
+import { LINK_APK, NOME_APK, ULTIMA_VERSIONE_ANDROID, androidNelBrowser, appAndroid, versioneAndroid } from '../piattaforma'
 
 /** Su un telefono Android nel browser propone l'app; nell'app vecchia propone di aggiornarla. */
 export default function AppAndroid() {
@@ -16,7 +16,7 @@ export default function AppAndroid() {
             : 'Si apre dall’icona come un’app vera e si aggiorna da sola. Dopo il download aprila e consenti l’installazione.'}
         </small>
       </div>
-      <a className="bottone pieno" href={LINK_APK} download="Fanta2H.apk">
+      <a className="bottone pieno" href={LINK_APK} download={NOME_APK}>
         <Icona n="scarica" size={17} /> Scarica
       </a>
     </section>
