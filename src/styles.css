@@ -2223,6 +2223,95 @@ html[data-stile='menta'] body::before {
   }
 }
 
+/* Scene illustrate (le immagini le crea scene.ts). Niente sfocatura né movimento: sono disegni. */
+html[data-stile='spazio'] body::before,
+html[data-stile='musica'] body::before,
+html[data-stile='cucina'] body::before,
+html[data-stile='calcio'] body::before,
+html[data-stile='mare'] body::before {
+  inset: 0;
+  filter: none;
+  opacity: 1;
+  animation: none;
+}
+
+/* Spazio e Musica: sempre scuri, anche se l'iPhone è in modalità chiara */
+html[data-stile='spazio'],
+html[data-stile='musica'] {
+  color-scheme: dark;
+  --verde: #32d74b;
+  --rosso: #ff453a;
+  --t1: #f2f2f2;
+  --t2: rgba(240, 240, 240, 0.62);
+  --t3: rgba(240, 240, 240, 0.32);
+  --bordo: rgba(255, 255, 255, 0.12);
+  --linea: rgba(255, 255, 255, 0.09);
+  --ombra: 0 12px 40px rgba(0, 0, 0, 0.5);
+  --luce: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+  --riempi: rgba(128, 128, 128, 0.2);
+}
+html[data-stile='spazio'] {
+  --accento: #7a78ff;
+  --accento-2: #ff8a3d;
+  --accento-testo: #c9c8ff;
+  --fondo: #05061a;
+  --vetro: rgba(18, 20, 44, 0.55);
+  --vetro-forte: rgba(26, 28, 58, 0.88);
+}
+html[data-stile='spazio'] body::before {
+  background: #05061a var(--scena-spazio, none) center 70% / cover no-repeat;
+}
+html[data-stile='musica'] {
+  --accento: #e0a458;
+  --accento-2: #b0304a;
+  --accento-testo: #ffd9a3;
+  --fondo: #1a1018;
+  --vetro: rgba(40, 26, 32, 0.55);
+  --vetro-forte: rgba(52, 34, 42, 0.88);
+}
+html[data-stile='musica'] body::before {
+  background: #1a1018 var(--scena-musica, none) center bottom / cover no-repeat;
+}
+
+/* Cucina, Calcio, Mare: di giorno; in modalità scura la scena si scurisce */
+html[data-stile='cucina'] {
+  --accento: #e8492f;
+  --accento-2: #ff9500;
+}
+html[data-stile='calcio'] {
+  --accento: #1f9d55;
+  --accento-2: #34c759;
+}
+html[data-stile='mare'] {
+  --accento: #0a84ff;
+  --accento-2: #32ade6;
+}
+html[data-stile='cucina'] body::before {
+  background: #efe2cc var(--scena-cucina, none) center bottom / cover no-repeat;
+}
+html[data-stile='calcio'] body::before {
+  background: #4cb258 var(--scena-calcio, none) center 70% / cover no-repeat;
+}
+html[data-stile='mare'] body::before {
+  background: #e4c287 var(--scena-mare, none) center bottom / cover no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  html[data-stile='cucina'] {
+    --accento: #ff5a3c;
+  }
+  html[data-stile='calcio'] {
+    --accento: #30d158;
+  }
+  html[data-stile='mare'] {
+    --accento: #40a8ff;
+  }
+  html[data-stile='cucina'] body::before,
+  html[data-stile='calcio'] body::before,
+  html[data-stile='mare'] body::before {
+    filter: brightness(0.45) saturate(1.1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html[data-stile] body::before {
     animation: none;
@@ -2232,7 +2321,7 @@ html[data-stile='menta'] body::before {
 /* scelta dello stile nel profilo */
 .stili {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin-top: 10px;
 }
@@ -2282,4 +2371,19 @@ html[data-stile='menta'] body::before {
     radial-gradient(60% 60% at 20% 20%, rgba(0, 199, 170, 0.9), transparent 70%),
     radial-gradient(60% 60% at 85% 35%, rgba(90, 200, 250, 0.8), transparent 70%),
     radial-gradient(70% 60% at 60% 95%, rgba(52, 199, 89, 0.7), transparent 70%), #3cc4b0;
+}
+.anteprima-spazio {
+  background: var(--scena-spazio, none) 60% 52% / 200% auto no-repeat;
+}
+.anteprima-musica {
+  background: var(--scena-musica, none) 58% 86% / 150% auto no-repeat;
+}
+.anteprima-cucina {
+  background: var(--scena-cucina, none) 40% 72% / 200% auto no-repeat;
+}
+.anteprima-calcio {
+  background: var(--scena-calcio, none) 50% 58% / 200% auto no-repeat;
+}
+.anteprima-mare {
+  background: var(--scena-mare, none) 50% 70% / 200% auto no-repeat;
 }

@@ -1,10 +1,16 @@
-// Stili dell'app: cambiano sfondo e colore principale. Si sceglie nel profilo, resta salvato sul telefono.
+// Stili dell'app: cambiano sfondo e colore principale (alcuni sono scene illustrate, vedi scene.ts). Si sceglie nel profilo, resta salvato sul telefono.
+import { preparaScene } from './scene'
 
 export const STILI = [
   { v: 'vetro', nome: 'Vetro' },
   { v: 'pellicola', nome: 'Pellicola' },
   { v: 'tramonto', nome: 'Tramonto' },
   { v: 'menta', nome: 'Menta' },
+  { v: 'musica', nome: 'Musica' },
+  { v: 'cucina', nome: 'Cucina' },
+  { v: 'calcio', nome: 'Calcio' },
+  { v: 'spazio', nome: 'Spazio' },
+  { v: 'mare', nome: 'Mare' },
 ] as const
 export type Stile = (typeof STILI)[number]['v']
 
@@ -19,6 +25,7 @@ export function applicaStile(s: Stile = stileAttuale()) {
   localStorage.setItem(CHIAVE, s)
   document.documentElement.dataset.stile = s
   preparaSfondo() // serve anche per l'anteprima nel profilo
+  preparaScene()
 }
 
 // ───────── Sfondo "Pellicola" ─────────
