@@ -140,7 +140,7 @@ export default function Segnala({ profIniziale, onClose }: { profIniziale?: stri
                 <button key={r.id} className="riga" onClick={() => scegli(r.id)}>
                   <span className="riga-testo">
                     <strong>{r.nome}</strong>
-                    <small>
+                    <small className="a-capo">
                       {gia
                         ? gia.stato === 'valido'
                           ? 'Già segnalato e approvato'

@@ -311,7 +311,7 @@ function ListaRegole({ regole, admin, onApri }: { regole: Regola[]; admin: boole
         <button key={r.id} className={'riga' + (r.attiva ? '' : ' spento')} disabled={!admin} onClick={() => onApri(r)}>
           <span className="riga-testo">
             <strong>{r.nome}</strong>
-            <small>
+            <small className="a-capo">
               {r.descrizione ? r.descrizione + ' · ' : ''}
               {FREQUENZE.find((f) => f.v === r.frequenza)?.label}
               {!r.attiva && ' · spenta'}
@@ -503,7 +503,7 @@ function EditRegola({ r, onClose }: { r: Partial<Regola>; onClose: () => void })
       <label className="etichetta-campo">Cosa succede</label>
       <input className="campo" value={x.nome ?? ''} onChange={(e) => setX({ ...x, nome: e.target.value })} placeholder="Es. Dice “fluorescente”" maxLength={60} />
       <label className="etichetta-campo">Dettagli (facoltativo)</label>
-      <input className="campo" value={x.descrizione ?? ''} onChange={(e) => setX({ ...x, descrizione: e.target.value })} placeholder="Es. solo in laboratorio" maxLength={100} />
+      <input className="campo" value={x.descrizione ?? ''} onChange={(e) => setX({ ...x, descrizione: e.target.value })} placeholder="Es. solo in laboratorio" maxLength={200} />
 
       <div className="vetro lista">
         <div className="riga">

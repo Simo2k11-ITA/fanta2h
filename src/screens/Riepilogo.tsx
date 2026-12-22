@@ -176,7 +176,7 @@ function Riepilogo({ giorno, onFatto, onClose }: { giorno: string; onFatto: () =
                   ) : e ? (
                     <small>{n === 1 ? 'L’ha detto un compagno' : `L’hanno detto in ${n}`}</small>
                   ) : (
-                    r.descrizione && <small>{r.descrizione}</small>
+                    r.descrizione && <small className="a-capo">{r.descrizione}</small>
                   )}
                 </span>
                 <Punti n={r.punti} />

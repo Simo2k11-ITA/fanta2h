@@ -631,6 +631,11 @@ button.riga:active:not(:disabled) {
   text-overflow: ellipsis;
 }
 
+/* le descrizioni delle regole si leggono per intero */
+.riga-testo small.a-capo {
+  white-space: normal;
+}
+
 .avatar {
   width: 38px;
   height: 38px;
