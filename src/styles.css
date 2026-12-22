@@ -1747,10 +1747,6 @@ button.riga:active:not(:disabled) {
   background: var(--vetro);
 }
 
-.dettaglio-lista li.spento {
-  opacity: 0.5;
-}
-
 .dettaglio-lista .riga-testo strong {
   font-size: 15px;
 }

@@ -194,28 +194,24 @@ export interface Riga {
   punti: number // già moltiplicati per il capitano (×2) o dimezzati per la riserva
   base: number
   ruolo: 'titolare' | 'riserva'
-  gioca: boolean
   capitano: boolean
 }
 
-/** Punti della riserva quando entra: la metà, senza decimali (25 → 12, −15 → −7). */
+/** Punti della riserva: sempre la metà, senza decimali (25 → 12, −15 → −7). */
 export const puntiRiserva = (base: number) => Math.trunc(base / 2) || 0
 
-/** Punteggio di una formazione: capitano ×2, la riserva entra per il primo titolare a secco e prende metà punti. */
+/** Punteggio di una formazione: capitano ×2, la riserva prende sempre metà punti. */
 export function punteggio(f: Formazione | null, rend: Map<string, Rendimento>) {
   if (!f) return { totale: 0, righe: [] as Riga[] }
-  const r = (id: string) => rend.get(id) ?? { punti: 0, n: 0 }
-  let fuori: string | null = null
-  if (f.riserva && r(f.riserva).n > 0) fuori = f.titolari.find((t) => r(t).n === 0) ?? null
+  const r = (id: string) => rend.get(id)?.punti ?? 0
   const righe: Riga[] = f.titolari.map((id) => {
-    const gioca = id !== fuori
     const cap = id === f.capitano
-    const base = r(id).punti
-    return { prof_id: id, base, punti: gioca ? base * (cap ? 2 : 1) : 0, ruolo: 'titolare', gioca, capitano: cap }
+    const base = r(id)
+    return { prof_id: id, base, punti: base * (cap ? 2 : 1), ruolo: 'titolare', capitano: cap }
   })
   if (f.riserva) {
-    const base = r(f.riserva).punti
-    righe.push({ prof_id: f.riserva, base, punti: fuori ? puntiRiserva(base) : 0, ruolo: 'riserva', gioca: !!fuori, capitano: false })
+    const base = r(f.riserva)
+    righe.push({ prof_id: f.riserva, base, punti: puntiRiserva(base), ruolo: 'riserva', capitano: false })
   }
   return { totale: righe.reduce((s, x) => s + x.punti, 0), righe }
 }

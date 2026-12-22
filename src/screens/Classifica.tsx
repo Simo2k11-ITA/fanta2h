@@ -140,7 +140,6 @@ interface VoceSquadra {
   id: string
   ruolo: string
   punti?: number
-  fuori?: boolean
 }
 
 /** La squadra di un giocatore, aperta sotto il suo nome in classifica: un prof per riga. */
@@ -180,17 +179,7 @@ function Dettaglio({ giocatore, settimana, contati }: { giocatore: string; setti
       voci={righe.map((r) => ({
         id: r.prof_id,
         punti: r.punti,
-        fuori: !r.gioca,
-        ruolo:
-          r.ruolo === 'riserva'
-            ? r.gioca
-              ? 'Riserva · entrata, metà punti'
-              : 'Riserva · non entrata'
-            : !r.gioca
-              ? 'Titolare · a secco, entra la riserva'
-              : r.capitano
-                ? 'Capitano ★ · punti doppi'
-                : 'Titolare',
+        ruolo: r.ruolo === 'riserva' ? 'Riserva · metà punti' : r.capitano ? 'Capitano ★ · punti doppi' : 'Titolare',
       }))}
     />
   )
@@ -205,7 +194,7 @@ function ListaSquadra({ titolo, voci }: { titolo: string; voci: VoceSquadra[] })
         {voci.map((v, k) => {
           const p = d.prof.find((x) => x.id === v.id)
           return (
-            <li key={v.id} className={v.fuori ? 'spento' : ''} style={{ ['--k' as string]: k }}>
+            <li key={v.id} style={{ ['--k' as string]: k }}>
               <Pallino p={p} size={32} />
               <span className="riga-testo">
                 <strong>{p?.alias ?? '—'}</strong>

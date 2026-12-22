@@ -44,7 +44,7 @@ export default function Lega({ onEsci }: { onEsci: () => void }) {
             Ogni settimana schieri <b>{d.lega.titolari} titolari + 1 riserva</b> spendendo <b>al massimo {d.lega.budget} crediti</b> (anche meno).
           </li>
           <li>
-            Il <b>capitano</b> ⭐ fa punti doppi. La riserva entra se un titolare fa zero eventi e prende <b>metà dei punti</b> (senza decimali).
+            Il <b>capitano</b> ⭐ fa punti doppi. La riserva prende sempre <b>metà dei suoi punti</b> (senza decimali).
           </li>
           <li>
             Le segnalazioni di <b>{chiApprova(d)}</b> valgono subito. Quella di un altro vale quando {quandoVale(d)}.
